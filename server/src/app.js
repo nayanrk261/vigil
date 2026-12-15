@@ -1,0 +1,17 @@
+const cors = require('cors');
+const express = require('express');
+const helmet = require('helmet');
+const morgan = require('morgan');
+
+const app = express();
+
+app.use(helmet());
+app.use(cors());
+app.use(express.json());
+app.use(morgan('dev'));
+
+app.get('/api/v1/health', (_request, response) => {
+  response.status(200).json({ status: 'ok' });
+});
+
+module.exports = app;
