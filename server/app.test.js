@@ -9,3 +9,22 @@ describe('GET /api/v1/health', () => {
     expect(response.body).toEqual({ status: 'ok' });
   });
 });
+
+describe('auth endpoints', () => {
+  it('rejects invalid registration data', async () => {
+    const response = await request(app)
+      .post('/api/v1/auth/register')
+      .send({ email: 'not-an-email', password: 'short' });
+
+    expect(response.status).toBe(400);
+    expect(response.body.success).toBe(false);
+    expect(response.body.details).toEqual(expect.any(Array));
+  });
+
+  it('requires a bearer token for the current-user endpoint', async () => {
+    const response = await request(app).get('/api/v1/auth/me');
+
+    expect(response.status).toBe(401);
+    expect(response.body.message).toBe('Authentication required');
+  });
+});
