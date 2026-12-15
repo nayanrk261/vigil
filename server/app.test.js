@@ -27,4 +27,11 @@ describe('auth endpoints', () => {
     expect(response.status).toBe(401);
     expect(response.body.message).toBe('Authentication required');
   });
+
+  it('requires authentication for project routes', async () => {
+    const response = await request(app).get('/api/v1/projects');
+
+    expect(response.status).toBe(401);
+    expect(response.body.message).toBe('Authentication required');
+  });
 });

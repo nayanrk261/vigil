@@ -3,6 +3,7 @@ const express = require('express');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const authRoutes = require('./modules/auth/auth.routes');
+const projectRoutes = require('./modules/projects/project.routes');
 const errorHandler = require('./middleware/errorHandler');
 
 const app = express();
@@ -17,6 +18,7 @@ app.get('/api/v1/health', (_request, response) => {
 });
 
 app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/projects', projectRoutes);
 app.use(errorHandler);
 
 module.exports = app;

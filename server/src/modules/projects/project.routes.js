@@ -1,0 +1,42 @@
+const express = require('express');
+const requireAuth = require('../../middleware/auth');
+const loadProject = require('../../middleware/loadProject');
+const requireRole = require('../../middleware/requireRole');
+const validate = require('../../middleware/validate');
+const asyncHandler = require('../../utils/asyncHandler');
+const projectController = require('./project.controller');
+const {
+  addMemberSchema,
+  changeRoleSchema,
+  createProjectSchema,
+} = require('./project.validation');
+
+const router = express.Router();
+
+router.use(requireAuth);
+
+router.post('/', validate(createProjectSchema), asyncHandler(projectController.createProject));
+router.get('/', asyncHandler(projectController.listProjects));
+router.get('/:projectId', loadProject, asyncHandler(projectController.getProject));
+router.post(
+  '/:projectId/members',
+  loadProject,
+  requireRole('admin'),
+  validate(addMemberSchema),
+  asyncHandler(projectController.addMember)
+);
+router.patch(
+  '/:projectId/members/:userId',
+  loadProject,
+  requireRole('admin'),
+  validate(changeRoleSchema),
+  asyncHandler(projectController.changeRole)
+);
+router.delete(
+  '/:projectId/members/:userId',
+  loadProject,
+  requireRole('admin'),
+  asyncHandler(projectController.removeMember)
+);
+
+module.exports = router;
