@@ -1,13 +1,13 @@
-jest.mock('./src/modules/auth/user.model', () => ({
+jest.mock('../src/modules/auth/user.model', () => ({
   exists: jest.fn(),
   create: jest.fn(),
   findOne: jest.fn(),
 }));
 
 const bcrypt = require('bcrypt');
-const User = require('./src/modules/auth/user.model');
-const authService = require('./src/modules/auth/auth.service');
-const { registerSchema, loginSchema } = require('./src/modules/auth/auth.validation');
+const User = require('../src/modules/auth/user.model');
+const authService = require('../src/modules/auth/auth.service');
+const { registerSchema, loginSchema } = require('../src/modules/auth/auth.validation');
 
 beforeEach(() => {
   jest.clearAllMocks();

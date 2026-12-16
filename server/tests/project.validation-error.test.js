@@ -1,14 +1,14 @@
-jest.mock('./src/modules/auth/user.model', () => ({
+jest.mock('../src/modules/auth/user.model', () => ({
   findOne: jest.fn(),
 }));
 
 const express = require('express');
 const mongoose = require('mongoose');
 const request = require('supertest');
-const errorHandler = require('./src/middleware/errorHandler');
-const User = require('./src/modules/auth/user.model');
-const Project = require('./src/modules/projects/project.model');
-const projectService = require('./src/modules/projects/project.service');
+const errorHandler = require('../src/middleware/errorHandler');
+const User = require('../src/modules/auth/user.model');
+const Project = require('../src/modules/projects/project.model');
+const projectService = require('../src/modules/projects/project.service');
 
 const app = express();
 app.use(express.json());

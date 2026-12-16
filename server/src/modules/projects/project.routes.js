@@ -4,6 +4,8 @@ const loadProject = require('../../middleware/loadProject');
 const requireRole = require('../../middleware/requireRole');
 const validate = require('../../middleware/validate');
 const asyncHandler = require('../../utils/asyncHandler');
+const incidentRoutes = require('../incidents/incident.routes');
+const serviceRoutes = require('../services/service.routes');
 const projectController = require('./project.controller');
 const {
   addMemberSchema,
@@ -17,6 +19,8 @@ router.use(requireAuth);
 
 router.post('/', validate(createProjectSchema), asyncHandler(projectController.createProject));
 router.get('/', asyncHandler(projectController.listProjects));
+router.use('/:projectId/incidents', incidentRoutes);
+router.use('/:projectId/services', serviceRoutes);
 router.get('/:projectId', loadProject, asyncHandler(projectController.getProject));
 router.post(
   '/:projectId/members',

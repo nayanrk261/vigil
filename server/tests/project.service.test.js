@@ -1,9 +1,9 @@
-jest.mock('./src/modules/projects/project.model', () => ({
+jest.mock('../src/modules/projects/project.model', () => ({
   create: jest.fn(),
 }));
 
-const Project = require('./src/modules/projects/project.model');
-const projectService = require('./src/modules/projects/project.service');
+const Project = require('../src/modules/projects/project.model');
+const projectService = require('../src/modules/projects/project.service');
 
 describe('project service', () => {
   beforeEach(() => {

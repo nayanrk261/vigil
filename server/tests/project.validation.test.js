@@ -2,7 +2,7 @@ const {
   addMemberSchema,
   changeRoleSchema,
   createProjectSchema,
-} = require('./src/modules/projects/project.validation');
+} = require('../src/modules/projects/project.validation');
 
 describe('project validation', () => {
   it('trims and validates project creation data', () => {
