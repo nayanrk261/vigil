@@ -134,4 +134,28 @@ describe('alert channels', () => {
       })
     );
   });
+
+  it('does not retry a final 4xx response and records the HTTP status', async () => {
+    axios.post.mockResolvedValue({ status: 404 });
+
+    const attempts = await sendWebhook('https://hooks.example.com', { event: 'opened' });
+
+    expect(attempts).toEqual([{ status: 'failed', error: 'HTTP 404' }]);
+    expect(axios.post).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries 429 responses with the status-rich failure message', async () => {
+    axios.post
+      .mockResolvedValueOnce({ status: 429 })
+      .mockResolvedValueOnce({ status: 429 })
+      .mockResolvedValueOnce({ status: 204 });
+
+    const attempts = await sendWebhook('https://hooks.example.com', { event: 'resolved' });
+
+    expect(attempts).toEqual([
+      { status: 'failed', error: 'HTTP 429' },
+      { status: 'failed', error: 'HTTP 429' },
+      { status: 'sent', error: null },
+    ]);
+  });
 });

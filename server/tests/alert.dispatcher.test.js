@@ -163,4 +163,19 @@ describe('alert dispatcher', () => {
     expect(() => incidentEvents.safeEmit('opened', incident)).not.toThrow();
     expect(error).toHaveBeenCalled();
   });
+
+  it('isolates one broken rule and still dispatches the remaining rules', async () => {
+    const first = { ...rule, _id: new mongoose.Types.ObjectId() };
+    const second = { ...rule, _id: new mongoose.Types.ObjectId() };
+    AlertRule.find.mockReturnValue({ sort: jest.fn().mockResolvedValue([first, second]) });
+    AlertDelivery.exists
+      .mockRejectedValueOnce(new Error('delivery lookup failed'))
+      .mockResolvedValueOnce(null);
+
+    const result = await dispatcher.dispatchEvent('resolved', incident);
+
+    expect(sendWebhook).toHaveBeenCalledTimes(1);
+    expect(result.delivered).toBe(1);
+    expect(result.skipped).toBe(1);
+  });
 });

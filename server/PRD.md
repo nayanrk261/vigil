@@ -10,3 +10,5 @@
 
 - Render's free tier may block outbound SMTP. If SMTP delivery is unavailable, replace the email channel transport with an HTTP email API such as Resend or Brevo; keep the channel interface unchanged.
 - Development email is sent only through Mailtrap sandbox credentials or Ethereal, never to a real inbox.
+- Alert rules include `opened`, `reopened`, and `resolved` by default. Reopen events are operationally important and should notify recipients by default.
+- A manual resolve emits `resolved` even if the service remains down. A later failure threshold can emit `opened`; this may produce resolved and opened alerts in quick succession.

@@ -54,7 +54,7 @@ beforeEach(() => {
     channel: 'email',
     target: 'member@example.com',
     minSeverity: 'minor',
-    events: ['opened', 'resolved'],
+    events: ['opened', 'reopened', 'resolved'],
     active: true,
     save: jest.fn().mockResolvedValue(undefined),
   };
@@ -93,7 +93,7 @@ describe('alert-rule API', () => {
       project: projectId.toString(),
       target: 'member@example.com',
       minSeverity: 'minor',
-      events: ['opened', 'resolved'],
+      events: ['opened', 'reopened', 'resolved'],
       active: true,
     });
   });

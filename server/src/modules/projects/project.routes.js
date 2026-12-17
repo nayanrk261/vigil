@@ -7,6 +7,7 @@ const asyncHandler = require('../../utils/asyncHandler');
 const alertRoutes = require('../alerts/alert.routes');
 const incidentRoutes = require('../incidents/incident.routes');
 const serviceRoutes = require('../services/service.routes');
+const dashboardRoutes = require('../dashboard/dashboard.routes');
 const projectController = require('./project.controller');
 const {
   addMemberSchema,
@@ -23,6 +24,7 @@ router.get('/', asyncHandler(projectController.listProjects));
 router.use('/:projectId/alert-rules', alertRoutes);
 router.use('/:projectId/incidents', incidentRoutes);
 router.use('/:projectId/services', serviceRoutes);
+router.use('/:projectId', dashboardRoutes);
 router.get('/:projectId', loadProject, asyncHandler(projectController.getProject));
 router.post(
   '/:projectId/members',

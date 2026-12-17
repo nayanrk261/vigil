@@ -33,7 +33,7 @@ const alertRuleSchema = new mongoose.Schema(
     events: {
       type: [String],
       enum: ['opened', 'reopened', 'resolved'],
-      default: ['opened', 'resolved'],
+      default: ['opened', 'reopened', 'resolved'],
     },
     active: {
       type: Boolean,

@@ -9,7 +9,7 @@ const createAlertRuleSchema = z
     channel: z.enum(['email', 'webhook']),
     target: z.string().trim().min(1).max(2048).optional(),
     minSeverity: severitySchema.default('minor'),
-    events: z.array(eventSchema).min(1).max(3).default(['opened', 'resolved']),
+    events: z.array(eventSchema).min(1).max(3).default(['opened', 'reopened', 'resolved']),
   })
   .strict()
   .superRefine((data, context) => {

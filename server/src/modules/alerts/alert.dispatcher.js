@@ -19,7 +19,7 @@ function eventKeyFor(event, incident) {
   return `${incident._id}:${event}:${entryCount}:${new Date(latestAt).toISOString()}`;
 }
 
-async function buildPayload(event, incident, project, service) {
+async function buildPayload(event, emittedIncident, incident, project, service) {
   const latestEntry = incident.timeline?.at(-1);
   let actor = null;
   if (latestEntry?.actor) {
@@ -34,7 +34,7 @@ async function buildPayload(event, incident, project, service) {
     incident: {
       id: incident._id.toString(),
       title: incident.title,
-      status: incident.status,
+      status: emittedIncident.status || incident.status,
       severity: incident.severity,
       openedAt: incident.openedAt,
       actor,
@@ -66,6 +66,63 @@ async function recordAttempts(rule, incident, event, eventKey, attempts) {
   }
 }
 
+async function dispatchRule(rule, context) {
+  const { incident, project, event, eventKey, payload } = context;
+
+  try {
+    const stillMember = project.members.some((member) => member.user.equals(rule.user));
+    const ruleSeverity = severityRank[rule.minSeverity];
+    const incidentSeverity = severityRank[incident.severity];
+    if (!stillMember || ruleSeverity === undefined || incidentSeverity === undefined) {
+      return { delivered: false, skipped: true };
+    }
+    if (ruleSeverity > incidentSeverity) {
+      return { delivered: false, skipped: true };
+    }
+
+    const existingDelivery = await AlertDelivery.exists({ rule: rule._id, eventKey });
+    if (existingDelivery) {
+      return { delivered: false, skipped: true };
+    }
+
+    let attempts;
+    if (rule.channel === 'webhook') {
+      attempts = await sendWebhook(rule.target, payload);
+    } else {
+      try {
+        await sendEmail(rule.target, payload);
+        attempts = [{ status: 'sent', error: null }];
+      } catch (error) {
+        attempts = [{ status: 'failed', error: error.code || error.message || 'Email delivery failed' }];
+      }
+    }
+
+    await recordAttempts(rule, incident, event, eventKey, attempts);
+    return {
+      delivered: attempts.at(-1)?.status === 'sent',
+      skipped: false,
+    };
+  } catch (error) {
+    console.error(`Alert rule ${rule._id} dispatch failed: ${error.message}`);
+    try {
+      await AlertDelivery.create({
+        rule: rule._id,
+        incident: incident._id,
+        event,
+        eventKey,
+        attempt: 1,
+        status: 'failed',
+        error: error.code || error.message || 'Alert dispatch failed',
+      });
+    } catch (deliveryError) {
+      if (deliveryError.code !== 11000) {
+        console.error(`Failed to write alert delivery: ${deliveryError.message}`);
+      }
+    }
+    return { delivered: false, skipped: true };
+  }
+}
+
 async function dispatchEvent(event, emittedIncident) {
   if (!dispatchEvents.includes(event) || !emittedIncident?._id) {
     return { delivered: 0, skipped: 0 };
@@ -86,48 +143,27 @@ async function dispatchEvent(event, emittedIncident) {
     events: event,
   }).sort({ createdAt: 1 });
   const eventKey = eventKeyFor(event, incident);
-  const payload = await buildPayload(event, incident, project, service);
+  const payload = await buildPayload(event, emittedIncident, incident, project, service);
+  const results = await Promise.allSettled(
+    rules.map((rule) => dispatchRule(rule, { incident, project, event, eventKey, payload }))
+  );
+
   let delivered = 0;
   let skipped = 0;
-
-  for (const rule of rules) {
-    const stillMember = project.members.some((member) => member.user.equals(rule.user));
-    const severityEligible = severityRank[rule.minSeverity] <= severityRank[incident.severity];
-    if (!stillMember || !severityEligible) {
-      skipped += 1;
-      continue;
-    }
-
-    const existingDelivery = await AlertDelivery.exists({ rule: rule._id, eventKey });
-    if (existingDelivery) {
-      skipped += 1;
-      continue;
-    }
-
-    let attempts;
-    if (rule.channel === 'webhook') {
-      attempts = await sendWebhook(rule.target, payload);
+  for (const result of results) {
+    if (result.status === 'fulfilled') {
+      delivered += result.value.delivered ? 1 : 0;
+      skipped += result.value.skipped ? 1 : 0;
     } else {
-      try {
-        await sendEmail(rule.target, payload);
-        attempts = [{ status: 'sent', error: null }];
-      } catch (error) {
-        attempts = [{ status: 'failed', error: error.code || error.message || 'Email delivery failed' }];
-      }
+      skipped += 1;
+      console.error(`Alert rule dispatch rejected: ${result.reason?.message || result.reason}`);
     }
-
-    await recordAttempts(rule, incident, event, eventKey, attempts);
-    if (attempts.at(-1)?.status === 'sent') delivered += 1;
   }
-
   return { delivered, skipped };
 }
 
 function start() {
-  if (started || process.env.NODE_ENV === 'test') {
-    return false;
-  }
-
+  if (started || process.env.NODE_ENV === 'test') return false;
   for (const event of dispatchEvents) {
     const listener = (incident) => {
       void dispatchEvent(event, incident).catch((error) => {
@@ -142,15 +178,9 @@ function start() {
 }
 
 function stop() {
-  for (const [event, listener] of listeners) {
-    incidentEvents.off(event, listener);
-  }
+  for (const [event, listener] of listeners) incidentEvents.off(event, listener);
   listeners.clear();
   started = false;
 }
 
-module.exports = {
-  dispatchEvent,
-  start,
-  stop,
-};
+module.exports = { dispatchEvent, start, stop };
