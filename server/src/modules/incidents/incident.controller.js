@@ -26,7 +26,8 @@ async function acknowledgeIncident(request, response) {
 
 async function assignIncident(request, response) {
   const incident = await incidentService.assignIncident(
-    request.project,
+    request.project._id,
+    request.project.members,
     request.params.incidentId,
     request.user._id,
     request.body.userId

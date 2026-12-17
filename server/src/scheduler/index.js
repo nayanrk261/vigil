@@ -45,7 +45,7 @@ async function tick() {
           Service.findOneAndUpdate(
             { _id: service._id, ...dueFilter(now) },
             { $set: { lastCheckedAt: now } },
-            { new: true }
+            { returnDocument: 'after' }
           )
         )
       );

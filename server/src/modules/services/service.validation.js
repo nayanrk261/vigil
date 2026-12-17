@@ -1,24 +1,5 @@
 const { z } = require('zod');
-const { isBlockedAddress } = require('../../utils/urlSafety');
-
-function isSafeHttpUrl(value) {
-  let parsedUrl;
-  try {
-    parsedUrl = new URL(value);
-  } catch (_error) {
-    return false;
-  }
-
-  if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
-    return false;
-  }
-
-  if (parsedUrl.username || parsedUrl.password) {
-    return false;
-  }
-
-  return process.env.NODE_ENV !== 'production' || !isBlockedAddress(parsedUrl.hostname);
-}
+const { isSafeHttpUrl } = require('../../utils/urlSafety');
 
 const serviceUrlSchema = z.string().max(2048).url().refine(isSafeHttpUrl, {
   message: 'URL must use HTTP or HTTPS and must not target a local or private address in production',

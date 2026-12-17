@@ -1,11 +1,9 @@
 const axios = require('axios');
-const dns = require('node:dns/promises');
 const AppError = require('../../utils/AppError');
-const { isBlockedAddress } = require('../../utils/urlSafety');
+const { isSafeHttpUrl, resolvePublicTarget } = require('../../utils/urlSafety');
 const Check = require('./check.model');
 const Service = require('../services/service.model');
 const serviceService = require('../services/service.service');
-const { isSafeHttpUrl } = require('../services/service.validation');
 const { evaluate } = require('../incidents/incident.engine');
 
 function errorReason(error) {
@@ -22,54 +20,6 @@ function errorReason(error) {
   }
 
   return error.code || error.message || 'Request failed';
-}
-
-function createPinnedLookup(records) {
-  return (_hostname, options, callback) => {
-    if (typeof options === 'function') {
-      callback = options;
-      options = {};
-    }
-
-    const matchingRecords = options?.family
-      ? records.filter((record) => record.family === options.family)
-      : records;
-    if (matchingRecords.length === 0) {
-      const error = new Error('No resolved address for requested IP family');
-      error.code = 'ENOTFOUND';
-      callback(error);
-      return;
-    }
-
-    if (options?.all) {
-      callback(null, matchingRecords);
-    } else {
-      callback(null, matchingRecords[0].address, matchingRecords[0].family);
-    }
-  };
-}
-
-async function resolvePublicTarget(url, timeoutMs) {
-  const parsedUrl = new URL(url);
-  const hostname = parsedUrl.hostname.replace(/^\[|\]$/g, '');
-  let timeout;
-  const records = await Promise.race([
-    dns.lookup(hostname, { all: true, verbatim: true }),
-    new Promise((_, reject) => {
-      timeout = setTimeout(() => {
-        const error = new Error('DNS lookup timeout');
-        error.code = 'ETIMEDOUT';
-        reject(error);
-      }, timeoutMs);
-      timeout.unref?.();
-    }),
-  ]).finally(() => clearTimeout(timeout));
-
-  if (records.length === 0 || records.some(({ address }) => isBlockedAddress(address))) {
-    throw new Error('Blocked target address');
-  }
-
-  return createPinnedLookup(records);
 }
 
 async function updateServiceForResult(service, status, checkedAt) {

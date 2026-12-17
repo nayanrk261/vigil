@@ -4,6 +4,7 @@ const mongoose = require('mongoose');
 const app = require('./src/app');
 const connectToMongoDB = require('./src/db/connection');
 const scheduler = require('./src/scheduler');
+const alertDispatcher = require('./src/modules/alerts/alert.dispatcher');
 
 const port = Number(process.env.PORT) || 3000;
 let server;
@@ -17,6 +18,9 @@ async function startServer() {
     server = app.listen(port, () => {
       console.log(`Server listening on port ${port}`);
       scheduler.start();
+      if (process.env.NODE_ENV !== 'test') {
+        alertDispatcher.start();
+      }
     });
   } catch (error) {
     console.error(`MongoDB connection failed: ${error.message}`);
@@ -28,6 +32,7 @@ function shutdown() {
   if (shuttingDown) return;
   shuttingDown = true;
   scheduler.stop();
+  alertDispatcher.stop();
 
   const finishShutdown = () => {
     mongoose.disconnect().finally(() => process.exit(0));

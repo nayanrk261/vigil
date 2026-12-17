@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const AppError = require('../../utils/AppError');
+const User = require('../auth/user.model');
 const Incident = require('./incident.model');
 const incidentEvents = require('./incident.events');
 const { allowedTransitions } = require('./incident.rules');
@@ -39,9 +40,11 @@ async function transition(
   const filter = {
     _id: incident._id,
     project: projectId,
-    status: incident.status,
-    isActive: incident.isActive,
   };
+  if (toStatus) {
+    filter.status = incident.status;
+    filter.isActive = incident.isActive;
+  }
   const updateSet = { ...set };
   if (assignActorWhenUnassigned) {
     filter.assignee = incident.assignee || null;
@@ -87,7 +90,9 @@ async function listIncidents(projectId, query) {
 
   const [items, total] = await Promise.all([
     Incident.find(filter)
-      .sort({ createdAt: -1 })
+      .populate('service', 'name')
+      .populate('assignee', 'email')
+      .sort({ createdAt: -1, _id: -1 })
       .skip((page - 1) * limit)
       .limit(limit),
     Incident.countDocuments(filter),
@@ -121,21 +126,25 @@ async function acknowledgeIncident(projectId, incidentId, actor) {
   return updated;
 }
 
-async function assignIncident(project, incidentId, actor, userId) {
+async function assignIncident(projectId, projectMembers, incidentId, actor, userId) {
   if (!mongoose.isValidObjectId(userId)) {
     throw new AppError('Invalid assignee id', 400);
   }
 
   const assigneeId = new mongoose.Types.ObjectId(userId);
-  const isProjectMember = project.members.some((member) => member.user.equals(assigneeId));
+  const isProjectMember = projectMembers.some((member) => member.user.equals(assigneeId));
   if (!isProjectMember) {
     throw new AppError('Assignee must be a member of this project', 400);
   }
+  const assignee = await User.findById(assigneeId).select('email');
+  if (!assignee) {
+    throw new AppError('Assignee not found', 404);
+  }
 
-  return transition(project._id, incidentId, {
+  return transition(projectId, incidentId, {
     actor,
     set: { assignee: assigneeId },
-    entry: timelineEntry('assigned', actor, `Incident assigned to ${assigneeId}.`),
+    entry: timelineEntry('assigned', actor, `Incident assigned to ${assignee.email}.`),
   });
 }
 

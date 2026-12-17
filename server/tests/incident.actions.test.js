@@ -59,10 +59,20 @@ beforeEach(() => {
     timeline: [],
   };
 
-  User.findById.mockImplementation(async (id) => ({ _id: new mongoose.Types.ObjectId(id) }));
+  User.findById.mockImplementation((id) => {
+    const user = {
+      _id: new mongoose.Types.ObjectId(id),
+      email: id.toString() === assigneeId.toString() ? 'assignee@example.com' : 'user@example.com',
+    };
+    return {
+      select: jest.fn().mockResolvedValue(user),
+      then: (resolve, reject) => Promise.resolve(user).then(resolve, reject),
+    };
+  });
   Project.findById.mockResolvedValue(project);
   Incident.countDocuments.mockResolvedValue(1);
   Incident.find.mockReturnValue({
+    populate: jest.fn().mockReturnThis(),
     sort: jest.fn().mockReturnThis(),
     skip: jest.fn().mockReturnThis(),
     limit: jest.fn().mockResolvedValue([activeIncident]),
@@ -128,10 +138,16 @@ describe('incident routes and actions', () => {
 
     expect(response.status).toBe(200);
     expect(Incident.findOneAndUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({ project: projectId, status: 'open' }),
+      expect.objectContaining({ _id: incidentId, project: projectId }),
       expect.objectContaining({
         $set: expect.objectContaining({ assignee: assigneeId }),
-        $push: { timeline: expect.objectContaining({ type: 'assigned', actor: developerId }) },
+        $push: {
+          timeline: expect.objectContaining({
+            type: 'assigned',
+            actor: developerId,
+            message: 'Incident assigned to assignee@example.com.',
+          }),
+        },
       }),
       { returnDocument: 'after' }
     );
@@ -163,7 +179,7 @@ describe('incident routes and actions', () => {
 
     expect(response.status).toBe(200);
     expect(Incident.findOneAndUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'resolved', isActive: false }),
+      expect.objectContaining({ _id: incidentId, project: projectId }),
       {
         $set: {},
         $push: {
@@ -264,6 +280,9 @@ describe('incident routes and actions', () => {
       service: activeIncident.service.toString(),
     });
     const query = Incident.find.mock.results[0].value;
+    expect(query.populate).toHaveBeenNthCalledWith(1, 'service', 'name');
+    expect(query.populate).toHaveBeenNthCalledWith(2, 'assignee', 'email');
+    expect(query.sort).toHaveBeenCalledWith({ createdAt: -1, _id: -1 });
     expect(query.skip).toHaveBeenCalledWith(5);
     expect(query.limit).toHaveBeenCalledWith(5);
   });
