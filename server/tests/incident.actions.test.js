@@ -195,7 +195,7 @@ describe('incident routes and actions', () => {
     );
   });
 
-  it('lets leads read incidents but forbids their actions', async () => {
+  it('lets leads read and acknowledge incidents', async () => {
     const listResponse = await request(app).get(path()).set(auth(leadId));
     expect(listResponse.status).toBe(200);
     expect(listResponse.body).toMatchObject({ total: 1, page: 1, limit: 20 });
@@ -209,7 +209,8 @@ describe('incident routes and actions', () => {
       .post(path(`/${incidentId}/ack`))
       .set(auth(leadId))
       .send({});
-    expect(actionResponse.status).toBe(403);
+    expect(actionResponse.status).toBe(200);
+    expect(actionResponse.body.incident.status).toBe('acknowledged');
   });
 
   it('resolves an incident and rejects acknowledging it afterward', async () => {

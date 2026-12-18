@@ -7,7 +7,10 @@ import Projects from './pages/Projects.jsx';
 import ProjectLayout from './pages/ProjectLayout.jsx';
 import Overview from './pages/Overview.jsx';
 import Services from './pages/Services.jsx';
-import ComingSoon from './pages/ComingSoon.jsx';
+import Incidents from './pages/Incidents.jsx';
+import IncidentDetail from './pages/IncidentDetail.jsx';
+import Members from './pages/Members.jsx';
+import Alerts from './pages/Alerts.jsx';
 
 export default function App() {
   return (
@@ -20,9 +23,10 @@ export default function App() {
           <Route path="/projects/:projectId" element={<ProjectLayout />}>
             <Route index element={<Overview />} />
             <Route path="services" element={<Services />} />
-            <Route path="incidents" element={<ComingSoon name="Incidents" />} />
-            <Route path="members" element={<ComingSoon name="Members" />} />
-            <Route path="alerts" element={<ComingSoon name="Alerts" />} />
+            <Route path="incidents" element={<Incidents />} />
+            <Route path="incidents/:incidentId" element={<IncidentDetail />} />
+            <Route path="members" element={<Members />} />
+            <Route path="alerts" element={<Alerts />} />
           </Route>
         </Route>
       </Route>

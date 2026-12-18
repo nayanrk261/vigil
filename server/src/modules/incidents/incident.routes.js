@@ -19,31 +19,31 @@ router.get('/:incidentId', asyncHandler(incidentController.getIncident));
 
 router.post(
   '/:incidentId/ack',
-  requireRole('admin', 'developer'),
+  requireRole('admin', 'lead', 'developer'),
   validate(emptyBodySchema),
   asyncHandler(incidentController.acknowledgeIncident)
 );
 router.post(
   '/:incidentId/assign',
-  requireRole('admin', 'developer'),
+  requireRole('admin', 'lead', 'developer'),
   validate(assignIncidentSchema),
   asyncHandler(incidentController.assignIncident)
 );
 router.post(
   '/:incidentId/notes',
-  requireRole('admin', 'developer'),
+  requireRole('admin', 'lead', 'developer'),
   validate(incidentNoteSchema),
   asyncHandler(incidentController.addIncidentNote)
 );
 router.post(
   '/:incidentId/resolve',
-  requireRole('admin', 'developer'),
+  requireRole('admin', 'lead', 'developer'),
   validate(emptyBodySchema),
   asyncHandler(incidentController.resolveIncident)
 );
 router.post(
   '/:incidentId/reopen',
-  requireRole('admin', 'developer'),
+  requireRole('admin', 'lead', 'developer'),
   validate(emptyBodySchema),
   asyncHandler(incidentController.reopenIncident)
 );

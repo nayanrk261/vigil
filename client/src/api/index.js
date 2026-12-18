@@ -20,6 +20,26 @@ function normalizeUser(user) {
   return user ? { id: user, email: null } : null;
 }
 
+function normalizeService(service) {
+  const normalized = withId(service);
+  if (!normalized || typeof normalized !== 'object') return normalized;
+  return {
+    ...normalized,
+    intervalSeconds: normalized.intervalSeconds ?? normalized.intervalSec,
+    failureThreshold: normalized.failureThreshold ?? normalized.failThreshold,
+  };
+}
+
+function normalizeAlertRule(rule) {
+  const normalized = withId(rule);
+  if (!normalized || typeof normalized !== 'object') return normalized;
+  return {
+    ...normalized,
+    user: normalizeUser(normalized.user),
+    enabled: normalized.enabled ?? normalized.active,
+  };
+}
+
 // ---------- Auth ----------
 export async function login(email, password) {
   const data = await request('/auth/login', { method: 'POST', body: { email, password } });
@@ -71,24 +91,41 @@ export const removeMember = (projectId, userId) =>
 // ---------- Services and checks ----------
 export async function listServices(projectId) {
   const data = await request(`/projects/${projectId}/services`);
-  return toList(data, 'services', 'items').map(withId);
+  return toList(data, 'services', 'items').map(normalizeService);
 }
 
 export async function createService(projectId, body) {
-  return withId(await request(`/projects/${projectId}/services`, { method: 'POST', body }));
+  const payload = { ...body };
+  if (payload.intervalSec === undefined) payload.intervalSec = payload.intervalSeconds;
+  if (payload.failThreshold === undefined) payload.failThreshold = payload.failureThreshold;
+  delete payload.intervalSeconds;
+  delete payload.failureThreshold;
+  const data = await request(`/projects/${projectId}/services`, { method: 'POST', body: payload });
+  return normalizeService(data?.service ?? data);
 }
 
 export async function updateService(projectId, serviceId, body) {
-  return withId(
-    await request(`/projects/${projectId}/services/${serviceId}`, { method: 'PATCH', body })
-  );
+  const payload = { ...body };
+  if (payload.intervalSec === undefined) payload.intervalSec = payload.intervalSeconds;
+  if (payload.failThreshold === undefined) payload.failThreshold = payload.failureThreshold;
+  delete payload.intervalSeconds;
+  delete payload.failureThreshold;
+  const data = await request(`/projects/${projectId}/services/${serviceId}`, {
+    method: 'PATCH',
+    body: payload,
+  });
+  return normalizeService(data?.service ?? data);
 }
 
 export async function listChecks(projectId, serviceId, limit = 20) {
   const data = await request(`/projects/${projectId}/services/${serviceId}/checks`, {
     params: { limit },
   });
-  return toList(data, 'checks', 'items').map(withId);
+  return toList(data, 'checks', 'items').map((check) => ({
+    ...withId(check),
+    success: check.success ?? check.ok ?? (check.status === 'up'),
+    responseTimeMs: check.responseTimeMs ?? check.responseMs,
+  }));
 }
 
 // ---------- Dashboard ----------
@@ -116,7 +153,7 @@ export async function getSummary(projectId, range) {
     },
     services,
     incidents: {
-      active,
+      active: incidents.active ?? incidents.activeByStatus ?? active,
       resolvedInRange: incidents.resolvedInRange ?? 0,
       mttrMinutes: incidents.mttrMinutes ?? null,
     },
@@ -135,14 +172,10 @@ export async function getServiceStats(projectId, serviceId, range) {
 }
 
 // ---------- Incidents ----------
-function normalizeService(service) {
-  if (service && typeof service === 'object') return withId(service);
-  return service ? { id: service, name: null } : null;
-}
-
 function normalizeIncident(incident) {
   const normalized = withId(incident?.incident ?? incident);
   normalized.service = normalizeService(normalized.service);
+  normalized.startedAt = normalized.startedAt ?? normalized.openedAt;
   normalized.assignee = normalized.assignee ? normalizeUser(normalized.assignee) : null;
   normalized.timeline = (normalized.timeline || []).map((entry) => ({
     ...entry,
@@ -166,8 +199,13 @@ export async function getIncident(projectId, incidentId) {
   return normalizeIncident(await request(`/projects/${projectId}/incidents/${incidentId}`));
 }
 
-const incidentAction = (projectId, incidentId, action, body) =>
-  request(`/projects/${projectId}/incidents/${incidentId}/${action}`, { method: 'POST', body });
+async function incidentAction(projectId, incidentId, action, body) {
+  const data = await request(`/projects/${projectId}/incidents/${incidentId}/${action}`, {
+    method: 'POST',
+    body,
+  });
+  return normalizeIncident(data);
+}
 
 export const acknowledgeIncident = (projectId, incidentId) =>
   incidentAction(projectId, incidentId, 'ack');
@@ -183,14 +221,26 @@ export const addIncidentNote = (projectId, incidentId, message) =>
 // ---------- Alert rules ----------
 export async function listAlertRules(projectId) {
   const data = await request(`/projects/${projectId}/alert-rules`);
-  return toList(data, 'rules', 'alertRules', 'items').map(withId);
+  return toList(data, 'rules', 'alertRules', 'items').map(normalizeAlertRule);
 }
 
-export const createAlertRule = (projectId, body) =>
-  request(`/projects/${projectId}/alert-rules`, { method: 'POST', body });
+export async function createAlertRule(projectId, body) {
+  const { name: _name, enabled: _enabled, ...payload } = body;
+  if (payload.channel === 'email' && !payload.target) delete payload.target;
+  const data = await request(`/projects/${projectId}/alert-rules`, { method: 'POST', body: payload });
+  return normalizeAlertRule(data?.rule ?? data);
+}
 
-export const updateAlertRule = (projectId, ruleId, body) =>
-  request(`/projects/${projectId}/alert-rules/${ruleId}`, { method: 'PATCH', body });
+export async function updateAlertRule(projectId, ruleId, body) {
+  const payload = { ...body };
+  if (payload.active === undefined && payload.enabled !== undefined) payload.active = payload.enabled;
+  delete payload.enabled;
+  const data = await request(`/projects/${projectId}/alert-rules/${ruleId}`, {
+    method: 'PATCH',
+    body: payload,
+  });
+  return normalizeAlertRule(data?.rule ?? data);
+}
 
 export const deleteAlertRule = (projectId, ruleId) =>
   request(`/projects/${projectId}/alert-rules/${ruleId}`, { method: 'DELETE' });

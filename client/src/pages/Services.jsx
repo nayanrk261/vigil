@@ -13,10 +13,11 @@ import {
 } from '../components/ui.jsx';
 
 export default function Services() {
-  const { projectId } = useOutletContext();
+  const { projectId, role } = useOutletContext();
+  const canCreate = role === 'admin';
   const [services, setServices] = useState(null);
   const [error, setError] = useState('');
-  const [form, setForm] = useState({ name: '', url: '', intervalSeconds: 60, failureThreshold: 3 });
+  const [form, setForm] = useState({ name: '', url: '', intervalSec: 60, failThreshold: 3 });
   const [creating, setCreating] = useState(false);
   const [openId, setOpenId] = useState('');
   const [checks, setChecks] = useState([]);
@@ -45,10 +46,10 @@ export default function Services() {
       await createService(projectId, {
         name: form.name,
         url: form.url,
-        intervalSeconds: Number(form.intervalSeconds),
-        failureThreshold: Number(form.failureThreshold),
+        intervalSec: Number(form.intervalSec),
+        failThreshold: Number(form.failThreshold),
       });
-      setForm({ name: '', url: '', intervalSeconds: 60, failureThreshold: 3 });
+      setForm({ name: '', url: '', intervalSec: 60, failThreshold: 3 });
       await load();
     } catch (err) {
       setError(err.message);
@@ -75,52 +76,54 @@ export default function Services() {
     <div className="space-y-5">
       <ErrorBox message={error} />
 
-      <Card title="Add service">
-        <form onSubmit={handleCreate} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <input
-            className={inputClass}
-            placeholder="Name"
-            value={form.name}
-            onChange={update('name')}
-            required
-          />
-          <input
-            className={`${inputClass} lg:col-span-2`}
-            type="url"
-            placeholder="https://example.com/health"
-            value={form.url}
-            onChange={update('url')}
-            required
-          />
-          <input
-            className={inputClass}
-            type="number"
-            min="10"
-            title="Check interval (seconds)"
-            placeholder="Interval (s)"
-            value={form.intervalSeconds}
-            onChange={update('intervalSeconds')}
-            required
-          />
-          <input
-            className={inputClass}
-            type="number"
-            min="1"
-            title="Failures before an incident opens"
-            placeholder="Threshold"
-            value={form.failureThreshold}
-            onChange={update('failureThreshold')}
-            required
-          />
-          <Button type="submit" disabled={creating} className="sm:col-span-2 lg:col-span-5">
-            {creating ? 'Adding...' : 'Add service'}
-          </Button>
-        </form>
-        <p className="mt-2 text-xs text-slate-400">
-          Local test target: run <code>npm run fake-service</code> in the server folder and use its
-          URL.
-        </p>
-      </Card>
+      {canCreate && (
+        <Card title="Add service">
+          <form onSubmit={handleCreate} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <input
+              className={inputClass}
+              placeholder="Name"
+              value={form.name}
+              onChange={update('name')}
+              required
+            />
+            <input
+              className={`${inputClass} lg:col-span-2`}
+              type="url"
+              placeholder="https://example.com/health"
+              value={form.url}
+              onChange={update('url')}
+              required
+            />
+            <input
+              className={inputClass}
+              type="number"
+              min="30"
+              title="Check interval (seconds)"
+              placeholder="Interval (s)"
+              value={form.intervalSec}
+              onChange={update('intervalSec')}
+              required
+            />
+            <input
+              className={inputClass}
+              type="number"
+              min="1"
+              title="Failures before an incident opens"
+              placeholder="Threshold"
+              value={form.failThreshold}
+              onChange={update('failThreshold')}
+              required
+            />
+            <Button type="submit" disabled={creating} className="sm:col-span-2 lg:col-span-5">
+              {creating ? 'Adding...' : 'Add service'}
+            </Button>
+          </form>
+          <p className="mt-2 text-xs text-slate-400">
+            Local test target: run <code>npm run fake-service</code> in the server folder and use its
+            URL.
+          </p>
+        </Card>
+      )}
 
       {services === null ? (
         <Spinner />
@@ -138,8 +141,8 @@ export default function Services() {
                   </div>
                   <p className="text-sm text-slate-500">{service.url}</p>
                   <p className="text-xs text-slate-400">
-                    every {service.intervalSeconds ?? '?'}s · threshold{' '}
-                    {service.failureThreshold ?? '?'} · last check {timeAgo(service.lastCheckedAt)}
+                    every {service.intervalSec ?? '?'}s · threshold {service.failThreshold ?? '?'} · last
+                    check {timeAgo(service.lastCheckedAt)}
                   </p>
                 </div>
                 <Button variant="secondary" onClick={() => toggleChecks(service.id)}>
@@ -166,14 +169,10 @@ export default function Services() {
                           <tr key={check.id}>
                             <td className="py-1">{timeAgo(check.checkedAt)}</td>
                             <td className="py-1">
-                              <Badge
-                                value={check.success ?? check.ok ? 'up' : 'down'}
-                              />
+                              <Badge value={check.status} />
                             </td>
                             <td className="py-1">{check.statusCode ?? check.error ?? '-'}</td>
-                            <td className="py-1">
-                              {check.responseTimeMs ?? check.responseMs ?? '-'} ms
-                            </td>
+                            <td className="py-1">{check.responseMs ?? '-'} ms</td>
                           </tr>
                         ))}
                       </tbody>
