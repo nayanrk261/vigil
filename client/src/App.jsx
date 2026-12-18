@@ -4,6 +4,10 @@ import AppLayout from './components/AppLayout.jsx';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
 import Projects from './pages/Projects.jsx';
+import ProjectLayout from './pages/ProjectLayout.jsx';
+import Overview from './pages/Overview.jsx';
+import Services from './pages/Services.jsx';
+import ComingSoon from './pages/ComingSoon.jsx';
 
 export default function App() {
   return (
@@ -13,7 +17,13 @@ export default function App() {
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
           <Route path="/projects" element={<Projects />} />
-          {/* project pages are added in the next batch */}
+          <Route path="/projects/:projectId" element={<ProjectLayout />}>
+            <Route index element={<Overview />} />
+            <Route path="services" element={<Services />} />
+            <Route path="incidents" element={<ComingSoon name="Incidents" />} />
+            <Route path="members" element={<ComingSoon name="Members" />} />
+            <Route path="alerts" element={<ComingSoon name="Alerts" />} />
+          </Route>
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/projects" replace />} />
