@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { createService, listChecks, listServices } from '../api/index.js';
+import { createService, listChecks, listServices, updateService } from '../api/index.js';
 import {
   Badge,
   Button,
@@ -19,6 +19,7 @@ export default function Services() {
   const [error, setError] = useState('');
   const [form, setForm] = useState({ name: '', url: '', intervalSec: 60, failThreshold: 3 });
   const [creating, setCreating] = useState(false);
+  const [updatingId, setUpdatingId] = useState('');
   const [openId, setOpenId] = useState('');
   const [checks, setChecks] = useState([]);
 
@@ -72,6 +73,19 @@ export default function Services() {
     }
   }
 
+  async function toggleActive(service) {
+    setError('');
+    setUpdatingId(service.id);
+    try {
+      await updateService(projectId, service.id, { active: !service.active });
+      await load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setUpdatingId('');
+    }
+  }
+
   return (
     <div className="space-y-5">
       <ErrorBox message={error} />
@@ -79,41 +93,57 @@ export default function Services() {
       {canCreate && (
         <Card title="Add service">
           <form onSubmit={handleCreate} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <input
-              className={inputClass}
-              placeholder="Name"
-              value={form.name}
-              onChange={update('name')}
-              required
-            />
-            <input
-              className={`${inputClass} lg:col-span-2`}
-              type="url"
-              placeholder="https://example.com/health"
-              value={form.url}
-              onChange={update('url')}
-              required
-            />
-            <input
-              className={inputClass}
-              type="number"
-              min="30"
-              title="Check interval (seconds)"
-              placeholder="Interval (s)"
-              value={form.intervalSec}
-              onChange={update('intervalSec')}
-              required
-            />
-            <input
-              className={inputClass}
-              type="number"
-              min="1"
-              title="Failures before an incident opens"
-              placeholder="Threshold"
-              value={form.failThreshold}
-              onChange={update('failThreshold')}
-              required
-            />
+            <label className="space-y-1">
+              <span className="block text-xs font-medium text-slate-600">Name</span>
+              <input
+                className={inputClass}
+                placeholder="Name"
+                value={form.name}
+                onChange={update('name')}
+                required
+              />
+            </label>
+            <label className="space-y-1 lg:col-span-2">
+              <span className="block text-xs font-medium text-slate-600">URL</span>
+              <input
+                className={inputClass}
+                type="url"
+                placeholder="https://example.com/health"
+                value={form.url}
+                onChange={update('url')}
+                required
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block text-xs font-medium text-slate-600">
+                Check every (seconds)
+              </span>
+              <input
+                className={inputClass}
+                type="number"
+                min="30"
+                title="Check interval (seconds)"
+                placeholder="Interval (s)"
+                value={form.intervalSec}
+                onChange={update('intervalSec')}
+                required
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block text-xs font-medium text-slate-600">
+                Failures before incident opens
+              </span>
+              <input
+                className={inputClass}
+                type="number"
+                min="1"
+                title="Failures before an incident opens"
+                placeholder="Threshold"
+                value={form.failThreshold}
+                onChange={update('failThreshold')}
+                required
+              />
+            </label>
             <Button type="submit" disabled={creating} className="sm:col-span-2 lg:col-span-5">
               {creating ? 'Adding...' : 'Add service'}
             </Button>
@@ -137,7 +167,11 @@ export default function Services() {
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="font-semibold">{service.name}</h3>
-                    <Badge value={service.state || 'unknown'} />
+                    {service.active === false ? (
+                      <Badge value="paused" tone="slate" />
+                    ) : (
+                      <Badge value={service.state || 'unknown'} />
+                    )}
                   </div>
                   <p className="text-sm text-slate-500">{service.url}</p>
                   <p className="text-xs text-slate-400">
@@ -145,9 +179,24 @@ export default function Services() {
                     check {timeAgo(service.lastCheckedAt)}
                   </p>
                 </div>
-                <Button variant="secondary" onClick={() => toggleChecks(service.id)}>
-                  {openId === service.id ? 'Hide checks' : 'Recent checks'}
-                </Button>
+                <div className="flex gap-2">
+                  {canCreate && (
+                    <Button
+                      variant="secondary"
+                      disabled={updatingId === service.id}
+                      onClick={() => toggleActive(service)}
+                    >
+                      {updatingId === service.id
+                        ? 'Saving...'
+                        : service.active === false
+                          ? 'Resume'
+                          : 'Pause'}
+                    </Button>
+                  )}
+                  <Button variant="secondary" onClick={() => toggleChecks(service.id)}>
+                    {openId === service.id ? 'Hide checks' : 'Recent checks'}
+                  </Button>
+                </div>
               </div>
 
               {openId === service.id && (

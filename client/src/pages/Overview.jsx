@@ -246,7 +246,8 @@ export default function Overview() {
                   name="Avg response (ms)"
                   stroke="#4f46e5"
                   strokeWidth={2}
-                  dot={false}
+                  dot={{ r: 2 }}
+                  activeDot={{ r: 4 }}
                   connectNulls
                 />
               </LineChart>
