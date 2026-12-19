@@ -48,7 +48,6 @@ async function getSummary(projectId, range) {
           status: 'resolved',
           resolvedAt: { $gte: since },
           openedAt: { $exists: true },
-          resolvedAt: { $exists: true },
         },
       },
       {

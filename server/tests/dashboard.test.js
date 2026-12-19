@@ -131,6 +131,29 @@ describe('dashboard aggregations', () => {
     });
   });
 
+  it('filters resolved incident metrics by resolvedAt within the requested range', async () => {
+    const now = new Date('2026-12-19T12:00:00.000Z');
+    const projectId = new mongoose.Types.ObjectId();
+    jest.useFakeTimers();
+    jest.setSystemTime(now);
+
+    try {
+      Service.find.mockReturnValue({ sort: jest.fn().mockResolvedValue([]) });
+      Incident.aggregate.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+
+      await dashboardService.getSummary(projectId.toString(), '24h');
+
+      const incidentMetricsPipeline = Incident.aggregate.mock.calls[1][0];
+      const match = incidentMetricsPipeline[0].$match;
+      expect(match.resolvedAt).toEqual({
+        $gte: new Date('2026-12-18T12:00:00.000Z'),
+      });
+      expect(match.resolvedAt).not.toHaveProperty('$exists');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('uses the successful-check condition in the per-service stats pipeline', async () => {
     const projectId = new mongoose.Types.ObjectId();
     const serviceId = new mongoose.Types.ObjectId();
