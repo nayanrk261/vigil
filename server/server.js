@@ -1,4 +1,16 @@
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
+
+const { applyValidatedEnv, validateEnv } = require('./src/config/env');
+
+let env;
+try {
+  env = validateEnv(process.env);
+  applyValidatedEnv(env);
+} catch (error) {
+  const variables = error.variables?.length ? error.variables.join(', ') : 'unknown';
+  console.error(`Invalid environment variables: ${variables}`);
+  process.exit(1);
+}
 
 const mongoose = require('mongoose');
 const app = require('./src/app');
@@ -6,46 +18,80 @@ const connectToMongoDB = require('./src/db/connection');
 const scheduler = require('./src/scheduler');
 const alertDispatcher = require('./src/modules/alerts/alert.dispatcher');
 
-const port = Number(process.env.PORT) || 3000;
 let server;
-let shuttingDown = false;
+let shutdownPromise;
+let requestedExitCode = 0;
 
 async function startServer() {
   try {
     await connectToMongoDB();
-    if (shuttingDown) return;
+    if (shutdownPromise) return;
 
-    server = app.listen(port, () => {
-      console.log(`Server listening on port ${port}`);
+    server = app.listen(env.PORT, () => {
+      console.log(`Server listening on port ${env.PORT}`);
       scheduler.start();
-      if (process.env.NODE_ENV !== 'test') {
+      if (env.NODE_ENV !== 'test') {
         alertDispatcher.start();
       }
     });
   } catch (error) {
     console.error(`MongoDB connection failed: ${error.message}`);
-    process.exitCode = 1;
+    await shutdown(1, 'startup failure');
   }
 }
 
-function shutdown() {
-  if (shuttingDown) return;
-  shuttingDown = true;
+function closeHttpServer() {
+  if (!server) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    server.close((error) => {
+      if (error) reject(error);
+      else resolve();
+    });
+  });
+}
+
+function shutdown(exitCode = 0, reason = 'shutdown') {
+  requestedExitCode = Math.max(requestedExitCode, exitCode);
+  if (shutdownPromise) return shutdownPromise;
+
+  console.log(`Starting graceful shutdown (${reason})`);
   scheduler.stop();
   alertDispatcher.stop();
 
-  const finishShutdown = () => {
-    mongoose.disconnect().finally(() => process.exit(0));
-  };
+  shutdownPromise = (async () => {
+    const forceExit = setTimeout(() => {
+      console.error('Graceful shutdown timed out');
+      process.exit(1);
+    }, 10_000);
 
-  if (server) {
-    server.close(finishShutdown);
-  } else {
-    finishShutdown();
-  }
+    try {
+      await closeHttpServer();
+      await mongoose.disconnect();
+      clearTimeout(forceExit);
+      process.exit(requestedExitCode);
+    } catch (error) {
+      clearTimeout(forceExit);
+      console.error(`Graceful shutdown failed: ${error.message}`);
+      process.exit(1);
+    }
+  })();
+
+  return shutdownPromise;
 }
 
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
+process.on('SIGINT', () => {
+  void shutdown(0, 'SIGINT');
+});
+process.on('SIGTERM', () => {
+  void shutdown(0, 'SIGTERM');
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled rejection', reason);
+  void shutdown(1, 'unhandledRejection');
+});
+process.on('uncaughtException', (error) => {
+  console.error('Uncaught exception', error);
+  void shutdown(1, 'uncaughtException');
+});
 
-startServer();
+void startServer();
