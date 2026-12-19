@@ -58,6 +58,54 @@ describe('dashboard aggregations', () => {
     expect(result.buckets.every((bucket) => bucket.uptimePct === null)).toBe(true);
   });
 
+  it('returns null average response time when all checks are down', async () => {
+    const projectId = new mongoose.Types.ObjectId();
+    const serviceId = new mongoose.Types.ObjectId();
+    Service.find.mockReturnValue({
+      sort: jest.fn().mockResolvedValue([{ _id: serviceId, name: 'API', state: 'down' }]),
+    });
+    Check.aggregate.mockResolvedValue([{ _id: serviceId, total: 3, up: 0, avgResponseMs: null }]);
+    Incident.aggregate.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+
+    const result = await dashboardService.getSummary(projectId.toString(), '24h');
+
+    expect(result.services[0]).toMatchObject({ uptimePct: 0, avgResponseMs: null });
+  });
+
+  it('returns null average response time for a stats bucket whose checks are all down', async () => {
+    const projectId = new mongoose.Types.ObjectId();
+    const serviceId = new mongoose.Types.ObjectId();
+    const firstBucket = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    firstBucket.setUTCMinutes(0, 0, 0);
+    Service.findOne.mockResolvedValue({ _id: serviceId, project: projectId });
+    Check.aggregate.mockResolvedValue([{
+      _id: firstBucket,
+      total: 2,
+      up: 0,
+      avgResponseMs: null,
+    }]);
+
+    const result = await dashboardService.getServiceStats(projectId.toString(), serviceId.toString(), '24h');
+
+    expect(result.buckets[0]).toMatchObject({ uptimePct: 0, avgResponseMs: null });
+  });
+
+  it('reports an average based only on successful checks for mixed results', async () => {
+    const projectId = new mongoose.Types.ObjectId();
+    const serviceId = new mongoose.Types.ObjectId();
+    Service.find.mockReturnValue({
+      sort: jest.fn().mockResolvedValue([{ _id: serviceId, name: 'API', state: 'down' }]),
+    });
+    // The aggregate value represents two up checks at 100 ms and 200 ms; the
+    // down check response time is excluded by the pipeline.
+    Check.aggregate.mockResolvedValue([{ _id: serviceId, total: 3, up: 2, avgResponseMs: 150 }]);
+    Incident.aggregate.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+
+    const result = await dashboardService.getSummary(projectId.toString(), '24h');
+
+    expect(result.services[0]).toMatchObject({ uptimePct: 66.67, avgResponseMs: 150 });
+  });
+
   it('rejects invalid service ids and range values', async () => {
     await expect(
       dashboardService.getServiceStats(new mongoose.Types.ObjectId().toString(), 'bad-id', '24h')
@@ -78,5 +126,22 @@ describe('dashboard aggregations', () => {
 
     const uptimePipeline = Check.aggregate.mock.calls[0][0];
     expect(uptimePipeline[0].$match.service.$in[0]).toBeInstanceOf(mongoose.Types.ObjectId);
+    expect(uptimePipeline[1].$group.avgResponseMs).toEqual({
+      $avg: { $cond: [{ $eq: ['$status', 'up'] }, '$responseMs', null] },
+    });
+  });
+
+  it('uses the successful-check condition in the per-service stats pipeline', async () => {
+    const projectId = new mongoose.Types.ObjectId();
+    const serviceId = new mongoose.Types.ObjectId();
+    Service.findOne.mockResolvedValue({ _id: serviceId, project: projectId });
+    Check.aggregate.mockResolvedValue([]);
+
+    await dashboardService.getServiceStats(projectId.toString(), serviceId.toString(), '24h');
+
+    const statsPipeline = Check.aggregate.mock.calls[0][0];
+    expect(statsPipeline[1].$group.avgResponseMs).toEqual({
+      $avg: { $cond: [{ $eq: ['$status', 'up'] }, '$responseMs', null] },
+    });
   });
 });

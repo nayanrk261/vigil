@@ -30,7 +30,9 @@ async function getSummary(projectId, range) {
               _id: '$service',
               total: { $sum: 1 },
               up: { $sum: { $cond: [{ $eq: ['$status', 'up'] }, 1, 0] } },
-              avgResponseMs: { $avg: '$responseMs' },
+              avgResponseMs: {
+                $avg: { $cond: [{ $eq: ['$status', 'up'] }, '$responseMs', null] },
+              },
             },
           },
         ])
@@ -125,7 +127,9 @@ async function getServiceStats(projectId, serviceId, range) {
         },
         total: { $sum: 1 },
         up: { $sum: { $cond: [{ $eq: ['$status', 'up'] }, 1, 0] } },
-        avgResponseMs: { $avg: '$responseMs' },
+        avgResponseMs: {
+          $avg: { $cond: [{ $eq: ['$status', 'up'] }, '$responseMs', null] },
+        },
       },
     },
     { $sort: { _id: 1 } },
