@@ -3,12 +3,18 @@
   "version": "1.0.0",
   "description": "",
   "main": "server.js",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
     "fake-service": "node tools/fake-service/server.js",
     "seed": "node scripts/seed.js",
-    "test": "jest --runInBand"
+    "test": "jest --runInBand --testPathIgnorePatterns=tests/integration",
+    "test:integration": "jest --config jest.integration.config.js --runInBand",
+    "qa:api": "node scripts/qa/qa-step1.mjs",
+    "qa:resilience": "node scripts/qa/qa-step1b.mjs"
   },
   "keywords": [],
   "author": "",
@@ -30,6 +36,7 @@
   },
   "devDependencies": {
     "jest": "^30.5.2",
+    "mongodb-memory-server": "^12.1.0",
     "nodemon": "^3.1.14",
     "supertest": "^7.3.2"
   }
