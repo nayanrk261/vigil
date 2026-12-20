@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useOutletContext, useParams } from 'react-router-dom';
 import { getProject, idOf, updateProject } from '../api/index.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { Badge, Button, ErrorBox, Spinner, inputClass } from '../components/ui.jsx';
-import GuidedTour from '../components/GuidedTour.jsx';
 import { showToast } from '../components/toast.js';
 
 const tabs = [
@@ -16,6 +15,7 @@ const tabs = [
 
 export default function ProjectLayout() {
   const { projectId } = useParams();
+  const { openTour } = useOutletContext();
   const { user } = useAuth();
   const [project, setProject] = useState(null);
   const [error, setError] = useState('');
@@ -23,23 +23,24 @@ export default function ProjectLayout() {
   const [repoDraft, setRepoDraft] = useState('');
   const [repoError, setRepoError] = useState('');
   const [savingRepo, setSavingRepo] = useState(false);
-  const tourStorageKey = `vigil_tour_offered_${user?.id || 'user'}`;
-  const [tourOpen, setTourOpen] = useState(() => {
-    try {
-      return !localStorage.getItem(tourStorageKey);
-    } catch {
-      return false;
-    }
-  });
+  const autoOfferAttemptedFor = useRef(new Set());
 
   useEffect(() => {
-    if (!tourOpen) return;
-    try {
-      localStorage.setItem(tourStorageKey, 'true');
-    } catch {
-      // Storage can be unavailable in private or restricted browser contexts.
-    }
-  }, [tourOpen, tourStorageKey]);
+    if (!project || !user?.id || autoOfferAttemptedFor.current.has(user.id)) return;
+    autoOfferAttemptedFor.current.add(user.id);
+
+    queueMicrotask(() => {
+      const tourStorageKey = `vigil_tour_offered_${user.id}`;
+      try {
+        if (localStorage.getItem(tourStorageKey)) return;
+        localStorage.setItem(tourStorageKey, 'true');
+      } catch {
+        // If storage is unavailable, do not repeatedly auto-offer the tour.
+        return;
+      }
+      openTour();
+    });
+  }, [openTour, project, user?.id]);
 
   const reload = useCallback(async () => {
     try {
@@ -104,9 +105,6 @@ export default function ProjectLayout() {
         <div className="mt-1 flex flex-wrap items-center gap-3">
           <h1 className="text-xl font-bold">{project.name}</h1>
           {role && <Badge value={role} tone="blue" />}
-          <Button type="button" variant="secondary" onClick={() => setTourOpen(true)}>
-            How Vigil works
-          </Button>
         </div>
         {project.description && <p className="text-sm text-slate-500">{project.description}</p>}
         <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
@@ -172,7 +170,6 @@ export default function ProjectLayout() {
       </nav>
 
       <Outlet context={{ project, projectId, role, reload }} />
-      {tourOpen && <GuidedTour onClose={() => setTourOpen(false)} />}
     </div>
   );
 }
