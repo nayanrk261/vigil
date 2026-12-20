@@ -75,6 +75,10 @@ export async function createProject(body) {
   return normalizeProject(await request('/projects', { method: 'POST', body }));
 }
 
+export async function updateProject(projectId, body) {
+  return normalizeProject(await request(`/projects/${projectId}`, { method: 'PATCH', body }));
+}
+
 export async function getProject(projectId) {
   return normalizeProject(await request(`/projects/${projectId}`));
 }

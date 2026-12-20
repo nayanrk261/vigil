@@ -1,4 +1,5 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
+import ToastViewport from './components/ToastViewport.jsx';
 import ProtectedRoute from './auth/ProtectedRoute.jsx';
 import AppLayout from './components/AppLayout.jsx';
 import Login from './pages/Login.jsx';
@@ -11,10 +12,13 @@ import Incidents from './pages/Incidents.jsx';
 import IncidentDetail from './pages/IncidentDetail.jsx';
 import Members from './pages/Members.jsx';
 import Alerts from './pages/Alerts.jsx';
+import NotFound from './pages/NotFound.jsx';
 
 export default function App() {
   return (
-    <Routes>
+    <>
+      <ToastViewport />
+      <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route element={<ProtectedRoute />}>
@@ -30,7 +34,8 @@ export default function App() {
           </Route>
         </Route>
       </Route>
-      <Route path="*" element={<Navigate to="/projects" replace />} />
-    </Routes>
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </>
   );
 }

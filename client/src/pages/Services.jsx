@@ -7,12 +7,15 @@ import {
   Card,
   EmptyState,
   ErrorBox,
-  Spinner,
+  RelativeTime,
+  Skeleton,
   inputClass,
-  timeAgo,
 } from '../components/ui.jsx';
+import { showToast } from '../components/toast.js';
+import useDocumentTitle from '../hooks/useDocumentTitle.js';
 
 export default function Services() {
+  useDocumentTitle('Services');
   const { projectId, role } = useOutletContext();
   const canCreate = role === 'admin';
   const [services, setServices] = useState(null);
@@ -52,8 +55,10 @@ export default function Services() {
       });
       setForm({ name: '', url: '', intervalSec: 60, failThreshold: 3 });
       await load();
+      showToast('Service added');
     } catch (err) {
       setError(err.message);
+      showToast(err.message, 'error');
     } finally {
       setCreating(false);
     }
@@ -79,8 +84,10 @@ export default function Services() {
     try {
       await updateService(projectId, service.id, { active: !service.active });
       await load();
+      showToast(service.active === false ? 'Service resumed' : 'Service paused');
     } catch (err) {
       setError(err.message);
+      showToast(err.message, 'error');
     } finally {
       setUpdatingId('');
     }
@@ -88,6 +95,10 @@ export default function Services() {
 
   return (
     <div className="space-y-5">
+      <div>
+        <h2 className="text-lg font-semibold">Services</h2>
+        <p className="text-sm text-slate-500">Monitor endpoints and inspect their latest scheduled checks.</p>
+      </div>
       <ErrorBox message={error} />
 
       {canCreate && (
@@ -156,9 +167,15 @@ export default function Services() {
       )}
 
       {services === null ? (
-        <Spinner />
+        <Skeleton rows={3} />
       ) : services.length === 0 ? (
-        <EmptyState>No services yet.</EmptyState>
+        <Card>
+          <EmptyState>
+            {canCreate
+              ? 'No services yet. Use the Add service form above to create the first monitor.'
+              : 'No services yet. Ask a project admin to add one.'}
+          </EmptyState>
+        </Card>
       ) : (
         <div className="space-y-3">
           {services.map((service) => (
@@ -176,7 +193,7 @@ export default function Services() {
                   <p className="text-sm text-slate-500">{service.url}</p>
                   <p className="text-xs text-slate-400">
                     every {service.intervalSec ?? '?'}s · threshold {service.failThreshold ?? '?'} · last
-                    check {timeAgo(service.lastCheckedAt)}
+                    check <RelativeTime value={service.lastCheckedAt} />
                   </p>
                 </div>
                 <div className="flex gap-2">
@@ -204,6 +221,7 @@ export default function Services() {
                   {checks.length === 0 ? (
                     <EmptyState>No checks recorded yet.</EmptyState>
                   ) : (
+                    <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm">
                       <thead className="text-xs uppercase text-slate-500">
                         <tr>
@@ -216,7 +234,7 @@ export default function Services() {
                       <tbody className="divide-y divide-slate-100">
                         {checks.map((check) => (
                           <tr key={check.id}>
-                            <td className="py-1">{timeAgo(check.checkedAt)}</td>
+                            <td className="py-1"><RelativeTime value={check.checkedAt} /></td>
                             <td className="py-1">
                               <Badge value={check.status} />
                             </td>
@@ -226,6 +244,7 @@ export default function Services() {
                         ))}
                       </tbody>
                     </table>
+                    </div>
                   )}
                 </div>
               )}

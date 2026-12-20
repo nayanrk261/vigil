@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { listIncidents } from '../api/index.js';
-import { Badge, Button, Card, EmptyState, ErrorBox, Spinner, formatDate } from '../components/ui.jsx';
+import { Badge, Button, Card, EmptyState, ErrorBox, RelativeTime, Skeleton } from '../components/ui.jsx';
+import useDocumentTitle from '../hooks/useDocumentTitle.js';
 
 const STATUSES = ['', 'open', 'acknowledged', 'monitoring', 'resolved'];
 const LIMIT = 20;
 
 export default function Incidents() {
+  useDocumentTitle('Incidents');
   const { projectId } = useOutletContext();
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
@@ -32,9 +34,13 @@ export default function Incidents() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Incidents</h2>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold">Incidents</h2>
+          <p className="text-sm text-slate-500">Track failures from detection through recovery and resolution.</p>
+        </div>
         <select
+          aria-label="Filter incidents by status"
           value={status}
           onChange={(event) => {
             setStatus(event.target.value);
@@ -50,13 +56,23 @@ export default function Incidents() {
         </select>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500" aria-label="Incident status legend">
+        <span>Statuses:</span>
+        <Badge value="open" />
+        <Badge value="acknowledged" />
+        <Badge value="monitoring" />
+        <Badge value="resolved" />
+      </div>
+
       <ErrorBox message={error} />
 
       {data === null ? (
-        <Spinner />
+        <Skeleton rows={4} />
       ) : data.items.length === 0 ? (
         <Card>
-          <EmptyState>No incidents found.</EmptyState>
+          <EmptyState>
+            No incidents found. <Link to="../services" className="text-indigo-600 hover:underline">Review monitored services</Link>.
+          </EmptyState>
         </Card>
       ) : (
         <Card>
@@ -88,8 +104,8 @@ export default function Incidents() {
                     <td className="py-2">
                       <Badge value={incident.severity} />
                     </td>
-                    <td className="py-2">{formatDate(incident.startedAt ?? incident.createdAt)}</td>
-                    <td className="py-2">{formatDate(incident.resolvedAt)}</td>
+                    <td className="py-2"><RelativeTime value={incident.startedAt ?? incident.createdAt} /></td>
+                    <td className="py-2"><RelativeTime value={incident.resolvedAt} /></td>
                   </tr>
                 ))}
               </tbody>

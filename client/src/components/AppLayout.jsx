@@ -13,7 +13,7 @@ export default function AppLayout() {
             Vigil
           </Link>
           <div className="flex items-center gap-3 text-sm text-slate-600">
-            <span>{user?.email}</span>
+            <span className="max-w-48 truncate" title={user?.email}>{user?.email}</span>
             <Button variant="secondary" onClick={logout}>
               Log out
             </Button>

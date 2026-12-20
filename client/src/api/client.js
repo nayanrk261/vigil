@@ -17,10 +17,11 @@ export function setToken(token) {
 }
 
 export class ApiError extends Error {
-  constructor(message, status) {
+  constructor(message, status, details = []) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.details = details;
   }
 }
 
@@ -62,7 +63,7 @@ export async function request(path, { method = 'GET', body, params } = {}) {
   if (!response.ok) {
     const message = data?.error?.message || data?.message || response.statusText || 'Request failed';
     if (response.status === 401 && token) onUnauthorized();
-    throw new ApiError(message, response.status);
+    throw new ApiError(message, response.status, data?.details || []);
   }
 
   return data;

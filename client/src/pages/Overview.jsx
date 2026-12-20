@@ -9,8 +9,9 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { getServiceStats, getSummary } from '../api/index.js';
-import { Badge, Card, EmptyState, ErrorBox, Spinner } from '../components/ui.jsx';
+import { getServiceStats, getSummary, listAlertRules, listIncidents } from '../api/index.js';
+import { Badge, Button, Card, EmptyState, ErrorBox, Skeleton } from '../components/ui.jsx';
+import useDocumentTitle from '../hooks/useDocumentTitle.js';
 
 const RANGES = ['24h', '7d'];
 const REFRESH_MS = 30000;
@@ -41,13 +42,22 @@ function bucketLabel(value, range) {
 }
 
 export default function Overview() {
-  const { projectId } = useOutletContext();
+  useDocumentTitle('Overview');
+  const { projectId, role } = useOutletContext();
   const [range, setRange] = useState('24h');
   const [summary, setSummary] = useState(null);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState('');
   const [stats, setStats] = useState([]);
   const [statsError, setStatsError] = useState('');
+  const [onboarding, setOnboarding] = useState({ rules: false, incidents: false });
+  const [checklistDismissed, setChecklistDismissed] = useState(() => {
+    try {
+      return localStorage.getItem(`vigil_checklist_dismissed_${projectId}`) === 'true';
+    } catch {
+      return false;
+    }
+  });
 
   // Summary: load now, then refresh every 30 seconds.
   useEffect(() => {
@@ -72,6 +82,21 @@ export default function Overview() {
     };
   }, [projectId, range]);
 
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      listAlertRules(projectId),
+      listIncidents(projectId, { page: 1, limit: 1 }),
+    ]).then(([rules, incidentData]) => {
+      if (!cancelled) {
+        setOnboarding({ rules: rules.length > 0, incidents: incidentData.total > 0 });
+      }
+    }).catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
+
   // Default the chart to the first service.
   useEffect(() => {
     if (!selected && summary?.services.length) setSelected(summary.services[0].id);
@@ -95,7 +120,7 @@ export default function Overview() {
   }, [projectId, selected, range]);
 
   if (error && !summary) return <ErrorBox message={error} />;
-  if (!summary) return <Spinner label="Loading dashboard..." />;
+  if (!summary) return <Skeleton rows={5} />;
 
   const { totals, services, incidents } = summary;
   const chartData = stats.map((bucket) => ({
@@ -103,11 +128,29 @@ export default function Overview() {
     avgResponseMs: bucket.avgResponseMs === null ? null : Math.round(bucket.avgResponseMs),
   }));
   const activeEntries = Object.entries(incidents.active).filter(([, count]) => count > 0);
+  const checklist = [
+    { done: totals.services > 0, label: 'Add a service' },
+    { done: onboarding.rules, label: 'Create an alert rule' },
+    { done: onboarding.incidents, label: 'See an incident' },
+  ];
+  const completed = checklist.filter((item) => item.done).length;
+
+  function dismissChecklist() {
+    try {
+      localStorage.setItem(`vigil_checklist_dismissed_${projectId}`, 'true');
+    } catch {
+      // Storage can be unavailable in private or restricted browser contexts.
+    }
+    setChecklistDismissed(true);
+  }
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Overview</h2>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold">Overview</h2>
+          <p className="text-sm text-slate-500">Health, response time, and incident outcomes at a glance.</p>
+        </div>
         <div className="flex gap-1 rounded-md border border-slate-200 bg-white p-1">
           {RANGES.map((value) => (
             <button
@@ -124,6 +167,37 @@ export default function Overview() {
       </div>
 
       <ErrorBox message={error} />
+
+      {!checklistDismissed && completed < checklist.length && (
+        <Card
+          title="Getting started"
+          action={<span className="text-xs text-slate-500">{completed} of 3 done</span>}
+        >
+          <div className="space-y-2 text-sm">
+            <div className="flex items-center justify-between gap-3">
+              <span className={checklist[0].done ? 'text-slate-400 line-through' : ''}>
+                {checklist[0].done ? '✓' : '○'} Add a service
+              </span>
+              {!checklist[0].done && (role === 'admin' ? (
+                <Link to="services" className="text-indigo-600 hover:underline">Add service</Link>
+              ) : <span className="text-xs text-slate-500">Ask an admin</span>)}
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className={checklist[1].done ? 'text-slate-400 line-through' : ''}>
+                {checklist[1].done ? '✓' : '○'} Create an alert rule
+              </span>
+              {!checklist[1].done && <Link to="alerts" className="text-indigo-600 hover:underline">Create rule</Link>}
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className={checklist[2].done ? 'text-slate-400 line-through' : ''}>
+                {checklist[2].done ? '✓' : '○'} See an incident
+              </span>
+              {!checklist[2].done && <span className="text-xs text-slate-500">Appears after repeated failures</span>}
+            </div>
+            <Button type="button" variant="secondary" onClick={dismissChecklist}>Dismiss</Button>
+          </div>
+        </Card>
+      )}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Services" value={totals.services} />
@@ -220,6 +294,7 @@ export default function Overview() {
         action={
           services.length > 0 && (
             <select
+              aria-label="Service for response-time chart"
               value={selected}
               onChange={(event) => setSelected(event.target.value)}
               className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm"

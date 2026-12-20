@@ -5,6 +5,16 @@ export function Spinner({ label = 'Loading...' }) {
   return <div className="p-8 text-center text-sm text-slate-500">{label}</div>;
 }
 
+export function Skeleton({ rows = 3 }) {
+  return (
+    <div className="animate-pulse space-y-3" aria-label="Loading">
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index} className="h-16 rounded-md bg-slate-200" />
+      ))}
+    </div>
+  );
+}
+
 export function ErrorBox({ message }) {
   if (!message) return null;
   return (
@@ -18,9 +28,9 @@ export function EmptyState({ children }) {
   return <div className="p-6 text-center text-sm text-slate-500">{children}</div>;
 }
 
-export function Card({ title, action, children, className = '' }) {
+export function Card({ title, action, children, className = '', ...props }) {
   return (
-    <section className={`rounded-lg border border-slate-200 bg-white ${className}`}>
+    <section className={`rounded-lg border border-slate-200 bg-white ${className}`} {...props}>
       {(title || action) && (
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
           <h2 className="text-sm font-semibold text-slate-700">{title}</h2>
@@ -91,4 +101,13 @@ export function timeAgo(value) {
   if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
   if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
   return `${Math.floor(seconds / 86400)}d ago`;
+}
+
+export function RelativeTime({ value, empty = '-' }) {
+  if (!value) return empty;
+  return (
+    <time dateTime={new Date(value).toISOString()} title={formatDate(value)}>
+      {timeAgo(value)}
+    </time>
+  );
 }
