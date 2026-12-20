@@ -13,6 +13,7 @@ const {
   addMemberSchema,
   changeRoleSchema,
   createProjectSchema,
+  updateProjectSchema,
 } = require('./project.validation');
 
 const router = express.Router();
@@ -26,6 +27,13 @@ router.use('/:projectId/incidents', incidentRoutes);
 router.use('/:projectId/services', serviceRoutes);
 router.use('/:projectId', dashboardRoutes);
 router.get('/:projectId', loadProject, asyncHandler(projectController.getProject));
+router.patch(
+  '/:projectId',
+  loadProject,
+  requireRole('admin'),
+  validate(updateProjectSchema),
+  asyncHandler(projectController.updateProject)
+);
 router.post(
   '/:projectId/members',
   loadProject,

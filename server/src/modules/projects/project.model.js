@@ -30,6 +30,10 @@ const projectSchema = new mongoose.Schema(
       trim: true,
       maxlength: 2000,
     },
+    repoUrl: {
+      type: String,
+      default: null,
+    },
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',

@@ -15,6 +15,11 @@ async function getProject(request, response) {
   response.status(200).json({ success: true, project: request.project });
 }
 
+async function updateProject(request, response) {
+  const project = await projectService.updateProject(request.project, request.body);
+  response.status(200).json({ success: true, project });
+}
+
 async function addMember(request, response) {
   const member = await projectService.addMember(request.project, request.body);
   response.status(201).json({ success: true, member });
@@ -41,4 +46,5 @@ module.exports = {
   getProject,
   listProjects,
   removeMember,
+  updateProject,
 };

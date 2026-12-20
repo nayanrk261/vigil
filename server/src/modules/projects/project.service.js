@@ -7,9 +7,18 @@ async function createProject(user, data) {
   return Project.create({
     name: data.name,
     description: data.description,
+    repoUrl: data.repoUrl,
     createdBy: user._id,
     members: [{ user: user._id, role: 'admin' }],
   });
+}
+
+async function updateProject(project, data) {
+  for (const field of ['name', 'description', 'repoUrl']) {
+    if (Object.hasOwn(data, field)) project[field] = data[field];
+  }
+  await project.save();
+  return project;
 }
 
 function listProjects(userId) {
@@ -78,4 +87,5 @@ module.exports = {
   createProject,
   listProjects,
   removeMember,
+  updateProject,
 };
