@@ -76,6 +76,7 @@ async function getSummary(projectId, range) {
       id: service._id,
       name: service.name,
       state: service.state,
+      active: service.active,
       uptimePct,
       avgResponseMs: uptime ? round(uptime.avgResponseMs) : null,
       lastCheckedAt: service.lastCheckedAt || null,
@@ -114,11 +115,18 @@ async function getServiceStats(projectId, serviceId, range) {
     throw new AppError('Service not found', 404);
   }
 
-  const since = rangeStart(range);
   const unit = range === '7d' ? 'day' : 'hour';
   const bucketCount = range === '7d' ? 7 : 24;
+  const end = new Date();
+  if (unit === 'hour') end.setUTCMinutes(0, 0, 0);
+  else end.setUTCHours(0, 0, 0, 0);
+
+  const start = new Date(end);
+  if (unit === 'hour') start.setUTCHours(start.getUTCHours() - (bucketCount - 1));
+  else start.setUTCDate(start.getUTCDate() - (bucketCount - 1));
+
   const rows = await Check.aggregate([
-    { $match: { service: serviceObjectId, checkedAt: { $gte: since } } },
+    { $match: { service: serviceObjectId, checkedAt: { $gte: start } } },
     {
       $group: {
         _id: {
@@ -135,13 +143,10 @@ async function getServiceStats(projectId, serviceId, range) {
   ]);
 
   const rowMap = new Map(rows.map((row) => [new Date(row._id).toISOString(), row]));
-  const bucketStart = new Date(since);
-  if (unit === 'hour') bucketStart.setUTCMinutes(0, 0, 0);
-  else bucketStart.setUTCHours(0, 0, 0, 0);
 
   const buckets = [];
   for (let index = 0; index < bucketCount; index += 1) {
-    const bucket = new Date(bucketStart);
+    const bucket = new Date(start);
     if (unit === 'hour') bucket.setUTCHours(bucket.getUTCHours() + index);
     else bucket.setUTCDate(bucket.getUTCDate() + index);
 

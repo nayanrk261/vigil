@@ -168,7 +168,11 @@ export default function Overview() {
                     >
                       <td className="py-2 font-medium">{service.name}</td>
                       <td className="py-2">
-                        <Badge value={service.state || 'unknown'} />
+                        {service.active === false ? (
+                          <Badge value="paused" tone="slate" />
+                        ) : (
+                          <Badge value={service.state || 'unknown'} />
+                        )}
                       </td>
                       <td className="py-2">{pct(service.uptimePct)}</td>
                       <td className="py-2">{ms(service.avgResponseMs)}</td>
