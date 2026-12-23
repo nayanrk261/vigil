@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { BellRing, CheckCircle2, CircleDot, MessageSquare, RotateCcw, UserRoundCheck, Wrench } from 'lucide-react';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
 import {
   acknowledgeIncident,
@@ -12,6 +13,9 @@ import {
 import { Badge, Button, Card, ErrorBox, RelativeTime, Skeleton, inputClass } from '../components/ui.jsx';
 import { showToast } from '../components/toast.js';
 import useDocumentTitle from '../hooks/useDocumentTitle.js';
+
+const timelineIcons = { opened: BellRing, acknowledged: UserRoundCheck, assigned: UserRoundCheck, note: MessageSquare, monitoring: CircleDot, reopened: RotateCcw, resolved: CheckCircle2 };
+const timelineTone = { opened: 'text-danger', acknowledged: 'text-warning', monitoring: 'text-info', resolved: 'text-success', note: 'text-muted', assigned: 'text-accent', reopened: 'text-danger' };
 
 export default function IncidentDetail() {
   useDocumentTitle('Incident details');
@@ -66,18 +70,18 @@ export default function IncidentDetail() {
 
   return (
     <div className="space-y-5">
-      <Link to=".." relative="path" className="text-xs text-slate-500 hover:underline">
+      <Link to=".." relative="path" className="text-xs text-muted hover:text-text hover:underline">
         ← All incidents
       </Link>
 
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-lg font-semibold">
+        <h2 className="text-[15px] font-semibold">
           {incident.service?.name || incident.title || 'Incident'}
         </h2>
         <Badge value={status} />
         <Badge value={incident.severity} />
       </div>
-      <p className="text-sm text-slate-500">Review ownership, lifecycle actions, and the complete incident timeline.</p>
+      <p className="text-sm text-muted">Review ownership, lifecycle actions, and the complete incident timeline.</p>
 
       <ErrorBox message={error} />
 
@@ -85,20 +89,20 @@ export default function IncidentDetail() {
         <Card title="Details">
           <dl className="space-y-2 text-sm">
             <div className="flex justify-between">
-              <dt className="text-slate-500">Started</dt>
+              <dt className="text-muted">Started</dt>
               <dd><RelativeTime value={incident.startedAt ?? incident.createdAt} /></dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-slate-500">Resolved</dt>
+              <dt className="text-muted">Resolved</dt>
               <dd><RelativeTime value={incident.resolvedAt} /></dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-slate-500">Assignee</dt>
+              <dt className="text-muted">Assignee</dt>
               <dd className="max-w-48 truncate" title={incident.assignee?.email || undefined}>{incident.assignee?.email || 'Unassigned'}</dd>
             </div>
           </dl>
 
-          {canAct && <div className="mt-4 flex flex-wrap gap-2">
+          {canAct && <div className="mt-5 border-t border-border pt-4"><p className="mb-3 text-xs font-medium text-muted">Actions</p><div className="flex flex-wrap gap-2">
             {status === 'open' && canAct && (
               <Button
                 disabled={busy}
@@ -125,10 +129,10 @@ export default function IncidentDetail() {
                 Reopen
               </Button>
             )}
-          </div>}
+          </div></div>}
 
-          {canAct && <div className="mt-4">
-            <label className="mb-1 block text-xs text-slate-500">Assign to</label>
+          {canAct && <div className="mt-4 border-t border-border pt-4">
+            <label className="mb-1 block text-xs font-medium text-muted">Assign to</label>
             <select
               className={inputClass}
               value={incident.assignee ? idOf(incident.assignee) : ''}
@@ -159,28 +163,29 @@ export default function IncidentDetail() {
               onChange={(event) => setNote(event.target.value)}
               maxLength={1000}
             />
-            <Button type="submit" disabled={busy || !note.trim()}>
+            <Button type="submit" variant="secondary" disabled={busy || !note.trim()}>
               Add
             </Button>
           </form>}
 
           {timeline.length === 0 ? (
-            <p className="text-sm text-slate-500">No timeline entries.</p>
+            <p className="text-sm text-muted">No timeline entries.</p>
           ) : (
-            <ol className="space-y-3 border-l border-slate-200 pl-4">
-              {timeline.map((entry, index) => (
-                <li key={entry.id ?? index} className="relative text-sm">
-                  <span className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full bg-indigo-500" />
+            <ol className="space-y-5 border-l border-border pl-6">
+              {timeline.map((entry, index) => {
+                const EventIcon = timelineIcons[entry.type] || Wrench;
+                return <li key={entry.id ?? index} className="relative text-sm">
+                  <span className={`absolute -left-[33px] top-0 flex h-4 w-4 items-center justify-center bg-surface ${timelineTone[entry.type] || 'text-muted'}`}><EventIcon size={12}/></span>
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge value={entry.type} tone="slate" />
-                    <span className="text-xs text-slate-400"><RelativeTime value={entry.at} /></span>
-                    <span className="max-w-52 truncate text-xs text-slate-500" title={entry.actor?.email || undefined}>
+                    <span className="text-xs text-muted"><RelativeTime value={entry.at} /></span>
+                    <span className="max-w-52 truncate text-xs text-muted" title={entry.actor?.email || undefined}>
                       {entry.actor?.email || (entry.actor ? '' : 'system')}
                     </span>
                   </div>
-                  {entry.message && <p className="mt-1 text-slate-700">{entry.message}</p>}
-                </li>
-              ))}
+                  {entry.message && <p className="mt-1 text-text/90">{entry.message}</p>}
+                </li>;
+              })}
             </ol>
           )}
         </Card>

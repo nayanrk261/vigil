@@ -1,147 +1,41 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ChevronRight, GitBranch, Plus, Users, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { createProject, idOf, listProjects } from '../api/index.js';
+import { createProject, getSummary, idOf, listIncidents, listProjects } from '../api/index.js';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { Badge, Button, Card, EmptyState, ErrorBox, Skeleton, inputClass } from '../components/ui.jsx';
+import { Badge, Button, ErrorBox, RelativeTime, inputClass } from '../components/ui.jsx';
 import { showToast } from '../components/toast.js';
 import useDocumentTitle from '../hooks/useDocumentTitle.js';
 
-export default function Projects() {
-  useDocumentTitle('Projects');
-  const { user } = useAuth();
-  const [projects, setProjects] = useState(null);
-  const [error, setError] = useState('');
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [repoUrl, setRepoUrl] = useState('');
-  const [creating, setCreating] = useState(false);
+const HOW_STEPS = [['Add a service','Enter the endpoint and choose its check interval.'],['Checks run on a schedule','Vigil records availability and response time.'],['An incident opens after repeated failures','The failure threshold prevents duplicate noise.'],['Your team is alerted and tracks it to resolved','The timeline keeps the recovery history together.']];
 
-  async function load() {
-    try {
-      setProjects(await listProjects());
-    } catch (err) {
-      setError(err.message);
-    }
-  }
+function ProjectSkeleton() { return <div className="overflow-hidden rounded-lg border border-border bg-surface" role="status" aria-label="Loading projects">{Array.from({length:3},(_,index)=><div key={index} className="flex h-[72px] animate-pulse items-center gap-4 border-b border-border px-4 last:border-0"><span className="h-4 w-36 rounded bg-surface-2"/><span className="ml-auto h-3 w-40 rounded bg-surface-2"/></div>)}</div>; }
 
-  useEffect(() => {
-    load();
-  }, []);
+function HowVigilWorks() {
+  const sectionRef=useRef(null);
+  useEffect(()=>{const section=sectionRef.current;if(!section)return undefined;let visible=false;const sync=()=>{section.dataset.playing=String(visible&&document.visibilityState==='visible')};const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync()},{threshold:.15});observer.observe(section);document.addEventListener('visibilitychange',sync);return()=>{observer.disconnect();document.removeEventListener('visibilitychange',sync)}},[]);
+  return <section ref={sectionRef} data-playing="false" className="rounded-lg border border-border bg-surface p-5" aria-labelledby="how-vigil-works"><h2 id="how-vigil-works" className="text-base font-semibold">How Vigil works</h2><div className="how-flow relative mt-5 space-y-6 pl-7"><span className="how-flow-line" aria-hidden="true"/><span className="how-flow-dot" aria-hidden="true"/>{HOW_STEPS.map(([title,body],index)=><div key={title} className="relative"><span className="absolute -left-7 top-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-border bg-surface text-[.7rem] text-muted">{index+1}</span><h3 className="font-medium">{title}</h3><p className="mt-1 text-sm leading-5 text-muted">{body}</p></div>)}</div></section>;
+}
 
-  async function handleCreate(event) {
-    event.preventDefault();
-    setError('');
-    setCreating(true);
-    try {
-      await createProject({
-        name,
-        description: description || undefined,
-        repoUrl: repoUrl || undefined,
-      });
-      setName('');
-      setDescription('');
-      setRepoUrl('');
-      await load();
-      showToast('Project created');
-    } catch (err) {
-      setError(err.message);
-      showToast(err.details?.[0]?.message || err.message, 'error');
-    } finally {
-      setCreating(false);
-    }
-  }
+async function loadProjectSummaries(items) { const summaries={};let cursor=0;async function worker(){while(cursor<items.length){const project=items[cursor++];try{summaries[project.id]={state:'ready',value:await getSummary(project.id,'24h')}}catch{summaries[project.id]={state:'error'}}}}await Promise.all(Array.from({length:Math.min(3,items.length)},worker));return summaries; }
+function summaryMetrics(result){if(!result||result.state!=='ready')return null;const{totals={},services=[]}=result.value;const uptime=services.map(item=>item.uptimePct).filter(value=>value!=null);const responses=services.map(item=>item.avgResponseMs).filter(value=>value!=null);return{totals,uptime:uptime.length?uptime.reduce((a,b)=>a+Number(b),0)/uptime.length:null,response:responses.length?responses.reduce((a,b)=>a+Number(b),0)/responses.length:null};}
+function formatDuration(incident){const start=new Date(incident.startedAt||incident.openedAt||incident.createdAt).getTime();const end=incident.resolvedAt?new Date(incident.resolvedAt).getTime():Date.now();if(!Number.isFinite(start)||!Number.isFinite(end))return'-';const minutes=Math.max(0,Math.round((end-start)/60000));return minutes<60?`${minutes}m`:`${Math.floor(minutes/60)}h ${minutes%60}m`;}
 
-  function myRole(project) {
-    const member = project.members.find((entry) => idOf(entry.user) === user.id);
-    return member?.role;
-  }
+function NewProjectModal({open,onClose,onCreated}) {
+  const dialogRef=useRef(null),nameRef=useRef(null),creatingRef=useRef(false);const[name,setName]=useState(''),[description,setDescription]=useState(''),[repoUrl,setRepoUrl]=useState(''),[error,setError]=useState(''),[creating,setCreating]=useState(false);
+  useEffect(()=>{if(!open)return undefined;const previous=document.activeElement;nameRef.current?.focus();function key(event){if(event.key==='Escape'&&!creatingRef.current){event.preventDefault();onClose();return}if(event.key!=='Tab')return;const items=[...dialogRef.current.querySelectorAll('button:not([disabled]),input:not([disabled]),[href],[tabindex]:not([tabindex="-1"])')],first=items[0],last=items.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus()}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus()}}document.addEventListener('keydown',key);return()=>{document.removeEventListener('keydown',key);previous?.focus?.()}},[onClose,open]);
+  if(!open)return null;
+  async function create(event){event.preventDefault();setError('');creatingRef.current=true;setCreating(true);try{await createProject({name,description:description||undefined,repoUrl:repoUrl||undefined});setName('');setDescription('');setRepoUrl('');await onCreated();onClose();showToast('Project created')}catch(err){setError(err.message);showToast(err.details?.[0]?.message||err.message,'error')}finally{creatingRef.current=false;setCreating(false)}}
+  return <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"><button type="button" className="absolute inset-0 bg-black/65" onClick={()=>!creating&&onClose()} aria-label="Close new project dialog"/><section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="new-project-title" className="relative z-10 flex max-h-dvh w-full flex-col overflow-hidden bg-raised shadow-2xl sm:max-h-[min(90dvh,42rem)] sm:max-w-lg sm:rounded-lg sm:border sm:border-border"><header className="flex items-center justify-between border-b border-border px-5 py-4"><h2 id="new-project-title" className="text-base font-semibold">New project</h2><button type="button" onClick={onClose} disabled={creating} className="rounded-md p-2 text-muted hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent" aria-label="Close dialog"><X size={18}/></button></header><form onSubmit={create} className="min-h-0 overflow-y-auto"><div className="space-y-4 p-5"><ErrorBox message={error}/><label className="block text-sm font-medium text-muted">Project name<input ref={nameRef} name="name" className={`${inputClass} mt-1`} value={name} onChange={event=>setName(event.target.value)} required/></label><label className="block text-sm font-medium text-muted">Description (optional)<input name="description" className={`${inputClass} mt-1`} value={description} onChange={event=>setDescription(event.target.value)}/></label><label className="block text-sm font-medium text-muted">GitHub repository URL (optional)<input name="repoUrl" className={`${inputClass} mt-1`} type="url" placeholder="https://github.com/owner/repo" value={repoUrl} onChange={event=>setRepoUrl(event.target.value)}/></label></div><footer className="flex justify-end gap-2 border-t border-border px-5 py-4"><Button type="button" variant="secondary" onClick={onClose} disabled={creating}>Cancel</Button><Button type="submit" className="h-9" disabled={creating}>{creating?'Creating...':'Create project'}</Button></footer></form></section></div>;
+}
 
-  return (
-    <div className="space-y-6">
-      <h1 className="text-xl font-bold">Projects</h1>
-      <ErrorBox message={error} />
-
-      <Card title="New project">
-        <form onSubmit={handleCreate} className="grid gap-3 md:grid-cols-2">
-          <label className="text-sm font-medium text-slate-700">
-            Project name
-            <input
-              className={`${inputClass} mt-1`}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              required
-            />
-          </label>
-          <label className="text-sm font-medium text-slate-700">
-            Description (optional)
-            <input
-              className={`${inputClass} mt-1`}
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-            />
-          </label>
-          <label className="text-sm font-medium text-slate-700 md:col-span-2">
-            GitHub repository URL (optional)
-            <input
-              className={`${inputClass} mt-1`}
-              type="url"
-              placeholder="https://github.com/owner/repo"
-              value={repoUrl}
-              onChange={(event) => setRepoUrl(event.target.value)}
-            />
-            <span className="mt-1 block text-xs font-normal text-slate-500">
-              https://github.com/owner/repo
-            </span>
-          </label>
-          <Button type="submit" disabled={creating}>
-            {creating ? 'Creating...' : 'Create'}
-          </Button>
-        </form>
-      </Card>
-
-      {projects === null ? (
-        <Skeleton rows={3} />
-      ) : projects.length === 0 ? (
-        <Card>
-          <EmptyState>
-            A project is a shared workspace for services, incidents, alerts, and teammates.
-            Use the prominent form above to create your first project.
-          </EmptyState>
-        </Card>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {projects.map((project) => {
-            const safeRepoUrl = typeof project.repoUrl === 'string'
-              && project.repoUrl.startsWith('https://github.com/')
-              ? project.repoUrl
-              : null;
-            return (
-              <Card key={project.id} className="h-full transition hover:border-indigo-300">
-                <div className="mb-1 flex items-center justify-between">
-                  <Link className="font-semibold hover:text-indigo-600" to={`/projects/${project.id}`}>
-                    {project.name}
-                  </Link>
-                  {myRole(project) && <Badge value={myRole(project)} tone="blue" />}
-                </div>
-                <p className="text-sm text-slate-500">{project.description || 'No description'}</p>
-                {safeRepoUrl && (
-                  <a
-                    href={safeRepoUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-2 inline-block text-xs text-indigo-600 hover:underline"
-                  >
-                    GitHub repository
-                  </a>
-                )}
-                <p className="mt-3 text-xs text-slate-400">
-                  {project.members.length} member{project.members.length === 1 ? '' : 's'}
-                </p>
-              </Card>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
+export default function Projects(){
+  useDocumentTitle('Projects');const{user}=useAuth();const[projects,setProjects]=useState(null),[summaries,setSummaries]=useState({}),[recent,setRecent]=useState(null),[error,setError]=useState(''),[modalOpen,setModalOpen]=useState(false);const closeModal=useCallback(()=>setModalOpen(false),[]);
+  async function load(){try{const items=await listProjects();setProjects(items);setSummaries({});setRecent(null);setError('');const[summaryResults,incidentGroups]=await Promise.all([loadProjectSummaries(items),Promise.all(items.slice(0,5).map(async project=>{try{const result=await listIncidents(project.id,{page:1,limit:20});return result.items.map(incident=>({...incident,project}))}catch{return[]}}))]);setSummaries(summaryResults);setRecent(incidentGroups.flat().sort((a,b)=>new Date(b.startedAt||b.createdAt)-new Date(a.startedAt||a.createdAt)).slice(0,8))}catch(err){setError(err.message)}}
+  useEffect(()=>{load()},[]);
+  const roleOf=project=>project.members.find(entry=>idOf(entry.user)===user.id)?.role;const newButton=<Button type="button" onClick={()=>setModalOpen(true)}><Plus size={16}/>New project</Button>;const ready=projects?.length>0&&Object.keys(summaries).length===projects.length;const failed=ready&&Object.values(summaries).some(result=>result.state==='error');const aggregate=ready&&!failed?Object.values(summaries).reduce((value,entry)=>{const total=entry.value.totals||{};value.services+=total.services||0;value.up+=total.up||0;value.down+=total.down||0;value.open+=total.openIncidents||0;return value},{services:0,up:0,down:0,open:0}):null;
+  return <div className="w-full space-y-6"><header className="flex items-start justify-between gap-4"><h1 className="text-[1.8667rem] font-semibold tracking-[-.01em]">Projects</h1>{newButton}</header><ErrorBox message={error}/>{projects?.length>0&&<section className="grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface lg:grid-cols-4 lg:divide-y-0">{[['Projects',projects.length],['Services',aggregate?`${aggregate.up} / ${aggregate.services}`:failed?'-':null],['Down',aggregate?.down??(failed?'-':null)],['Open incidents',aggregate?.open??(failed?'-':null)]].map(([label,value])=><div key={label} className="p-4"><p className="text-sm text-muted">{label}</p>{value===null?<span className="mt-2 block h-7 w-16 animate-pulse rounded bg-surface-2"/>:<p className={`mt-1 text-2xl font-semibold ${((label==='Down'||label==='Open incidents')&&Number(value)>0)?'text-danger':''}`}>{value}</p>}</div>)}</section>}
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]"><div className="min-w-0 space-y-6"><section><h2 className="mb-3 text-base font-semibold">Your projects</h2>{projects===null?<ProjectSkeleton/>:projects.length===0?<div className="flex min-h-36 items-center justify-between gap-4 rounded-lg border border-border bg-surface px-5 py-8"><p className="text-sm text-muted">No projects yet</p>{newButton}</div>:<div className="overflow-hidden rounded-lg border border-border bg-surface">{projects.map(project=>{const role=roleOf(project),metrics=summaryMetrics(summaries[project.id]),open=metrics?.totals.openIncidents||0,hasRepo=typeof project.repoUrl==='string'&&project.repoUrl.startsWith('https://github.com/');const metricText=metrics?[`${metrics.totals.services||0} services`,metrics.uptime==null?null:`${metrics.uptime.toFixed(1)}% uptime (24h)`,metrics.response==null?null:`${Math.round(metrics.response)} ms avg`].filter(Boolean).join(' · '):summaries[project.id]?.state==='error'?'-':null;return <Link key={project.id} to={`/projects/${project.id}`} className="group grid min-h-[72px] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border px-4 py-2 outline-none last:border-0 hover:bg-surface-2 focus-visible:shadow-[inset_0_0_0_2px_var(--accent)] sm:grid-cols-[minmax(0,1fr)_auto_auto]"><div className="min-w-0"><div className="flex items-center gap-2"><h3 className="truncate text-base font-medium">{project.name}</h3><Badge value={role}/>{hasRepo&&<GitBranch size={14} className="text-muted"/>}</div>{metricText===null?<span className="mt-2 block h-3 w-48 animate-pulse rounded bg-surface-2"/>:<p className="mt-1 truncate text-sm text-muted">{metricText}</p>}</div><div className="hidden items-center gap-4 sm:flex"><span className={`inline-flex items-center gap-2 whitespace-nowrap text-sm ${open?'text-danger':'text-muted'}`}><span className={`h-2 w-2 rounded-full ${open?'bg-danger':'bg-success'}`}/>{open?`${open} open incident${open===1?'':'s'}`:'All operational'}</span><span className="inline-flex items-center gap-1 text-sm text-muted"><Users size={14}/>{project.members.length}</span></div><ChevronRight size={16} className="text-muted transition group-hover:translate-x-0.5"/></Link>})}</div>}</section>
+      {projects?.length>0&&<section><h2 className="mb-3 text-base font-semibold">Recent incidents</h2><div className="overflow-hidden rounded-lg border border-border bg-surface">{recent===null?<div>{Array.from({length:3},(_,index)=><div key={index} className="h-12 animate-pulse border-b border-border bg-surface-2/40"/>)}</div>:recent.length===0?<p className="p-5 text-sm text-muted">No incidents yet</p>:<div className="overflow-x-auto"><table className="responsive-table w-full min-w-[680px] text-left text-[1rem]"><thead><tr className="border-b border-border text-sm text-muted"><th className="px-4 py-2 font-medium">Service</th><th className="px-3 py-2 font-medium">Project</th><th className="px-3 py-2 font-medium">Status</th><th className="px-3 py-2 font-medium">Opened</th><th className="px-4 py-2 font-medium">Duration</th></tr></thead><tbody className="divide-y divide-border">{recent.map(incident=><tr key={`${incident.project.id}-${incident.id}`} className="h-11 hover:bg-surface-2"><td className="px-4"><Link className="font-medium" to={`/projects/${incident.project.id}/incidents/${incident.id}`}>{incident.service?.name||incident.title||'Incident'}</Link></td><td className="px-3 text-muted">{incident.project.name}</td><td className="px-3"><Badge value={incident.status}/></td><td className="px-3 text-muted"><RelativeTime value={incident.startedAt||incident.createdAt}/></td><td className="px-4 text-muted">{formatDuration(incident)}</td></tr>)}</tbody></table></div>}</div></section>}
+    </div><HowVigilWorks/></div><NewProjectModal open={modalOpen} onClose={closeModal} onCreated={load}/></div>;
 }

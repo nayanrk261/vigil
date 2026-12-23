@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { Button, ErrorBox, inputClass } from '../components/ui.jsx';
-import { showToast } from '../components/toast.js';
+import AuthLayout from '../components/AuthLayout.jsx';
 import useDocumentTitle from '../hooks/useDocumentTitle.js';
 
 export default function Login() {
@@ -14,6 +15,7 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const destination = location.state?.from?.pathname || '/projects';
   if (user) return <Navigate to={destination} replace />;
@@ -24,26 +26,23 @@ export default function Login() {
     setBusy(true);
     try {
       await login(email, password);
-      showToast('Welcome back');
       navigate(destination, { replace: true });
     } catch (err) {
       setError(err.message);
-      showToast(err.message, 'error');
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="mx-auto mt-24 w-full max-w-sm rounded-lg border border-slate-200 bg-white p-6">
-      <h1 className="mb-1 text-xl font-bold text-indigo-600">Vigil</h1>
-      <p className="mb-5 text-sm text-slate-500">Log in to your account</p>
-      <form onSubmit={handleSubmit} className="space-y-3">
-        <ErrorBox message={error} />
-        <label className="block text-sm font-medium text-slate-700">
+    <AuthLayout title="Sign in">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <label htmlFor="login-email" className="block text-[13px] font-medium text-text">
           Email
           <input
-            className={`${inputClass} mt-1`}
+            id="login-email"
+            name="email"
+            className={`${inputClass} mt-1.5 h-11 rounded-lg text-[15px]`}
             type="email"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
@@ -51,27 +50,30 @@ export default function Login() {
             required
           />
         </label>
-        <label className="block text-sm font-medium text-slate-700">
+        <label htmlFor="login-password" className="block text-[13px] font-medium text-text">
           Password
-          <input
-            className={`${inputClass} mt-1`}
-            type="password"
+          <span className="relative mt-1.5 block"><input
+            id="login-password"
+            name="password"
+            className={`${inputClass} h-11 rounded-lg pr-11 text-[15px]`}
+            type={showPassword ? 'text' : 'password'}
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             autoComplete="current-password"
             required
-          />
+          /><button type="button" onClick={() => setShowPassword((value) => !value)} aria-pressed={showPassword} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute inset-y-0 right-0 inline-flex w-11 items-center justify-center rounded-r-lg text-muted hover:text-text">{showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></span>
         </label>
-        <Button type="submit" className="w-full" disabled={busy}>
-          {busy ? 'Logging in...' : 'Log in'}
+        <ErrorBox message={error} />
+        <Button type="submit" className="h-11 w-full rounded-lg" disabled={busy}>
+          {busy && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true"/>}{busy ? 'Signing in...' : 'Sign in'}
         </Button>
       </form>
-      <p className="mt-4 text-center text-sm text-slate-500">
-        No account?{' '}
-        <Link to="/register" className="text-indigo-600 hover:underline">
-          Register
+      <p className="mt-4 text-center text-sm text-muted">
+        New to Vigil?{' '}
+        <Link to="/register" className="text-accent hover:underline">
+          Create account
         </Link>
       </p>
-    </div>
+    </AuthLayout>
   );
 }

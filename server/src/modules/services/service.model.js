@@ -52,6 +52,10 @@ const serviceSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    demo: {
+      type: Boolean,
+      default: false,
+    },
     state: {
       type: String,
       enum: ['unknown', 'up', 'down'],

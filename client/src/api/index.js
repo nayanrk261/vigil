@@ -92,6 +92,12 @@ export const changeMemberRole = (projectId, userId, role) =>
 export const removeMember = (projectId, userId) =>
   request(`/projects/${projectId}/members/${userId}`, { method: 'DELETE' });
 
+export const loadDemoData = (projectId) =>
+  request(`/projects/${projectId}/demo-data`, { method: 'POST' });
+
+export const deleteDemoData = (projectId) =>
+  request(`/projects/${projectId}/demo-data`, { method: 'DELETE' });
+
 // ---------- Services and checks ----------
 export async function listServices(projectId) {
   const data = await request(`/projects/${projectId}/services`);

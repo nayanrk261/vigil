@@ -9,7 +9,7 @@ const LIMIT = 20;
 
 export default function Incidents() {
   useDocumentTitle('Incidents');
-  const { projectId } = useOutletContext();
+  const { projectId, dataVersion } = useOutletContext();
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const [data, setData] = useState(null);
@@ -28,17 +28,13 @@ export default function Incidents() {
     return () => {
       cancelled = true;
     };
-  }, [projectId, status, page]);
+  }, [projectId, status, page, dataVersion]);
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / LIMIT)) : 1;
 
   return (
     <div className="space-y-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">Incidents</h2>
-          <p className="text-sm text-slate-500">Track failures from detection through recovery and resolution.</p>
-        </div>
+      <div className="flex justify-end">
         <select
           aria-label="Filter incidents by status"
           value={status}
@@ -46,7 +42,7 @@ export default function Incidents() {
             setStatus(event.target.value);
             setPage(1);
           }}
-          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm"
+          className="h-9 rounded-md border border-border bg-surface px-3 text-sm text-text outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
         >
           {STATUSES.map((value) => (
             <option key={value} value={value}>
@@ -56,8 +52,8 @@ export default function Incidents() {
         </select>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500" aria-label="Incident status legend">
-        <span>Statuses:</span>
+      <div className="flex flex-wrap items-center gap-3 text-xs text-muted" aria-label="Incident status legend">
+        <span>Status:</span>
         <Badge value="open" />
         <Badge value="acknowledged" />
         <Badge value="monitoring" />
@@ -69,49 +65,45 @@ export default function Incidents() {
       {data === null ? (
         <Skeleton rows={4} />
       ) : data.items.length === 0 ? (
-        <Card>
-          <EmptyState>
-            No incidents found. <Link to="../services" className="text-indigo-600 hover:underline">Review monitored services</Link>.
-          </EmptyState>
-        </Card>
+        <EmptyState action={<Link to="../services" className="inline-flex h-8 items-center rounded-md border border-border px-3 text-xs font-medium text-text hover:bg-surface-2">Review services</Link>}>No incidents</EmptyState>
       ) : (
         <Card>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="text-xs uppercase text-slate-500">
+            <table className="w-full min-w-2xl text-left text-sm">
+              <thead className="border-b border-border text-xs text-muted">
                 <tr>
-                  <th className="pb-2">Service</th>
-                  <th className="pb-2">Status</th>
-                  <th className="pb-2">Severity</th>
-                  <th className="pb-2">Started</th>
-                  <th className="pb-2">Resolved</th>
+                  <th className="px-2 pb-2 font-medium">Service</th>
+                  <th className="px-2 pb-2 font-medium">Status</th>
+                  <th className="px-2 pb-2 font-medium">Severity</th>
+                  <th className="px-2 pb-2 font-medium">Started</th>
+                  <th className="px-2 pb-2 font-medium">Resolved</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-border">
                 {data.items.map((incident) => (
-                  <tr key={incident.id} className="hover:bg-slate-50">
-                    <td className="py-2">
+                  <tr key={incident.id} className="h-11 hover:bg-surface-2">
+                    <td className="px-2">
                       <Link
                         to={incident.id}
-                        className="font-medium text-indigo-600 hover:underline"
+                        className="font-medium text-accent hover:underline"
                       >
                         {incident.service?.name || incident.title || 'Incident'}
                       </Link>
                     </td>
-                    <td className="py-2">
+                    <td className="px-2">
                       <Badge value={incident.status} />
                     </td>
-                    <td className="py-2">
+                    <td className="px-2">
                       <Badge value={incident.severity} />
                     </td>
-                    <td className="py-2"><RelativeTime value={incident.startedAt ?? incident.createdAt} /></td>
-                    <td className="py-2"><RelativeTime value={incident.resolvedAt} /></td>
+                    <td className="px-2"><RelativeTime value={incident.startedAt ?? incident.createdAt} /></td>
+                    <td className="px-2"><RelativeTime value={incident.resolvedAt} /></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <div className="mt-4 flex items-center justify-between text-sm text-slate-500">
+          <div className="mt-4 flex items-center justify-between text-sm text-muted">
             <span>
               Page {page} of {totalPages} · {data.total} total
             </span>

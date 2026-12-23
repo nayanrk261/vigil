@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ChevronDown, ChevronUp, Pause, Play, Plus } from 'lucide-react';
 import { useOutletContext } from 'react-router-dom';
 import { createService, listChecks, listServices, updateService } from '../api/index.js';
 import {
@@ -16,7 +17,7 @@ import useDocumentTitle from '../hooks/useDocumentTitle.js';
 
 export default function Services() {
   useDocumentTitle('Services');
-  const { projectId, role } = useOutletContext();
+  const { projectId, role, dataVersion } = useOutletContext();
   const canCreate = role === 'admin';
   const [services, setServices] = useState(null);
   const [error, setError] = useState('');
@@ -36,7 +37,7 @@ export default function Services() {
 
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, dataVersion]);
 
   function update(field) {
     return (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
@@ -95,17 +96,13 @@ export default function Services() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h2 className="text-lg font-semibold">Services</h2>
-        <p className="text-sm text-slate-500">Monitor endpoints and inspect their latest scheduled checks.</p>
-      </div>
       <ErrorBox message={error} />
 
       {canCreate && (
-        <Card title="Add service">
-          <form onSubmit={handleCreate} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <Card title="Add service" id="add-service" className="scroll-mt-24">
+          <form onSubmit={handleCreate} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             <label className="space-y-1">
-              <span className="block text-xs font-medium text-slate-600">Name</span>
+              <span className="block text-xs font-medium text-muted">Name</span>
               <input
                 className={inputClass}
                 placeholder="Name"
@@ -115,7 +112,7 @@ export default function Services() {
               />
             </label>
             <label className="space-y-1 lg:col-span-2">
-              <span className="block text-xs font-medium text-slate-600">URL</span>
+              <span className="block text-xs font-medium text-muted">URL</span>
               <input
                 className={inputClass}
                 type="url"
@@ -126,7 +123,7 @@ export default function Services() {
               />
             </label>
             <label className="space-y-1">
-              <span className="block text-xs font-medium text-slate-600">
+              <span className="block text-xs font-medium text-muted">
                 Check every (seconds)
               </span>
               <input
@@ -141,7 +138,7 @@ export default function Services() {
               />
             </label>
             <label className="space-y-1">
-              <span className="block text-xs font-medium text-slate-600">
+              <span className="block text-xs font-medium text-muted">
                 Failures before incident opens
               </span>
               <input
@@ -155,11 +152,9 @@ export default function Services() {
                 required
               />
             </label>
-            <Button type="submit" disabled={creating} className="sm:col-span-2 lg:col-span-5">
-              {creating ? 'Adding...' : 'Add service'}
-            </Button>
+            <div className="flex justify-end sm:col-span-2 lg:col-span-5"><Button type="submit" disabled={creating} className="h-9"><Plus size={16}/>{creating ? 'Adding...' : 'Add service'}</Button></div>
           </form>
-          <p className="mt-2 text-xs text-slate-400">
+          <p className="mt-3 text-xs text-muted">
             Local test target: run <code>npm run fake-service</code> in the server folder and use its
             URL.
           </p>
@@ -169,89 +164,15 @@ export default function Services() {
       {services === null ? (
         <Skeleton rows={3} />
       ) : services.length === 0 ? (
-        <Card>
-          <EmptyState>
-            {canCreate
-              ? 'No services yet. Use the Add service form above to create the first monitor.'
-              : 'No services yet. Ask a project admin to add one.'}
-          </EmptyState>
-        </Card>
+        <EmptyState action={canCreate ? <a href="#add-service" className="inline-flex h-8 items-center rounded-md border border-border px-3 text-xs font-medium text-text hover:bg-surface-2">Add service</a> : null}>No services yet</EmptyState>
       ) : (
-        <div className="space-y-3">
-          {services.map((service) => (
-            <Card key={service.id}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-semibold">{service.name}</h3>
-                    {service.active === false ? (
-                      <Badge value="paused" tone="slate" />
-                    ) : (
-                      <Badge value={service.state || 'unknown'} />
-                    )}
-                  </div>
-                  <p className="text-sm text-slate-500">{service.url}</p>
-                  <p className="text-xs text-slate-400">
-                    every {service.intervalSec ?? '?'}s · threshold {service.failThreshold ?? '?'} · last
-                    check <RelativeTime value={service.lastCheckedAt} />
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  {canCreate && (
-                    <Button
-                      variant="secondary"
-                      disabled={updatingId === service.id}
-                      onClick={() => toggleActive(service)}
-                    >
-                      {updatingId === service.id
-                        ? 'Saving...'
-                        : service.active === false
-                          ? 'Resume'
-                          : 'Pause'}
-                    </Button>
-                  )}
-                  <Button variant="secondary" onClick={() => toggleChecks(service.id)}>
-                    {openId === service.id ? 'Hide checks' : 'Recent checks'}
-                  </Button>
-                </div>
-              </div>
-
-              {openId === service.id && (
-                <div className="mt-3 border-t border-slate-100 pt-3">
-                  {checks.length === 0 ? (
-                    <EmptyState>No checks recorded yet.</EmptyState>
-                  ) : (
-                    <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm">
-                      <thead className="text-xs uppercase text-slate-500">
-                        <tr>
-                          <th className="pb-1">When</th>
-                          <th className="pb-1">Result</th>
-                          <th className="pb-1">Status</th>
-                          <th className="pb-1">Time</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {checks.map((check) => (
-                          <tr key={check.id}>
-                            <td className="py-1"><RelativeTime value={check.checkedAt} /></td>
-                            <td className="py-1">
-                              <Badge value={check.status} />
-                            </td>
-                            <td className="py-1">{check.statusCode ?? check.error ?? '-'}</td>
-                            <td className="py-1">{check.responseMs ?? '-'} ms</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    </div>
-                  )}
-                </div>
-              )}
-            </Card>
-          ))}
-        </div>
+        <div className="overflow-x-auto rounded-lg border border-border bg-surface"><table className="w-full min-w-[820px] text-left text-sm"><thead className="border-b border-border text-xs text-muted"><tr><th className="px-3 py-2 font-medium">Service</th><th className="px-3 py-2 font-medium">Status</th><th className="px-3 py-2 font-medium">Interval</th><th className="px-3 py-2 font-medium">Threshold</th><th className="px-3 py-2 font-medium">Last check</th><th className="px-3 py-2 text-right font-medium">Actions</th></tr></thead><tbody>{services.map((service) => <ServiceRows key={service.id} service={service} canCreate={canCreate} updatingId={updatingId} open={openId === service.id} checks={checks} onToggleActive={toggleActive} onToggleChecks={toggleChecks}/>)}</tbody></table></div>
       )}
     </div>
   );
+}
+
+function ServiceRows({ service, canCreate, updatingId, open, checks, onToggleActive, onToggleChecks }) {
+  const state = service.demo ? 'Demo' : service.active === false ? 'paused' : service.state || 'unknown';
+  return <><tr className="h-11 border-b border-border hover:bg-surface-2"><td className="px-3"><p className="font-medium text-text">{service.name}</p><p className="max-w-sm truncate font-mono text-xs text-muted" title={service.url}>{service.url}</p></td><td className="px-3"><Badge value={state}/></td><td className="px-3 text-muted">{service.intervalSec ?? '?'}s</td><td className="px-3 text-muted">{service.failThreshold ?? '?'}</td><td className="px-3 text-muted"><RelativeTime value={service.lastCheckedAt}/></td><td className="px-3"><div className="flex justify-end gap-1">{canCreate && <Button variant="ghost" disabled={service.demo || updatingId === service.id} title={service.demo ? 'Demo services cannot be resumed' : undefined} onClick={() => onToggleActive(service)}>{service.active === false ? <Play size={14}/> : <Pause size={14}/>} {updatingId === service.id ? 'Saving...' : service.active === false ? 'Resume' : 'Pause'}</Button>}<Button variant="ghost" onClick={() => onToggleChecks(service.id)}>{open ? <ChevronUp size={14}/> : <ChevronDown size={14}/>} Checks</Button></div></td></tr>{open && <tr className="border-b border-border bg-surface-2/40"><td colSpan="6" className="p-3">{checks.length === 0 ? <p className="text-sm text-muted">No checks recorded yet.</p> : <table className="w-full text-left text-sm"><thead className="text-xs text-muted"><tr><th className="pb-2 font-medium">When</th><th className="pb-2 font-medium">Result</th><th className="pb-2 font-medium">Status</th><th className="pb-2 font-medium">Response</th></tr></thead><tbody className="divide-y divide-border">{checks.map((check) => <tr key={check.id} className="h-9"><td><RelativeTime value={check.checkedAt}/></td><td><Badge value={check.status}/></td><td>{check.statusCode ?? check.error ?? '-'}</td><td>{check.responseMs ?? '-'} ms</td></tr>)}</tbody></table>}</td></tr>}</>;
 }

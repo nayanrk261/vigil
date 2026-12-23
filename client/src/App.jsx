@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import ToastViewport from './components/ToastViewport.jsx';
 import ProtectedRoute from './auth/ProtectedRoute.jsx';
@@ -13,12 +14,20 @@ import IncidentDetail from './pages/IncidentDetail.jsx';
 import Members from './pages/Members.jsx';
 import Alerts from './pages/Alerts.jsx';
 import NotFound from './pages/NotFound.jsx';
+import Landing from './pages/Landing.jsx';
+import Settings from './pages/Settings.jsx';
+
+const IllustrationGallery = import.meta.env.DEV
+  ? lazy(() => import('./pages/IllustrationGallery.jsx'))
+  : null;
 
 export default function App() {
   return (
     <>
       <ToastViewport />
       <Routes>
+      <Route path="/" element={<Landing />} />
+      {IllustrationGallery && <Route path="/design/illustrations" element={<Suspense fallback={null}><IllustrationGallery /></Suspense>} />}
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route element={<ProtectedRoute />}>
@@ -31,7 +40,10 @@ export default function App() {
             <Route path="incidents/:incidentId" element={<IncidentDetail />} />
             <Route path="members" element={<Members />} />
             <Route path="alerts" element={<Alerts />} />
+            <Route path="settings" element={<Settings />} />
+            <Route path="*" element={<NotFound />} />
           </Route>
+          <Route path="/projects/*" element={<NotFound />} />
         </Route>
       </Route>
         <Route path="*" element={<NotFound />} />
