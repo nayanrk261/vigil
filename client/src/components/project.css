@@ -1,0 +1,120 @@
+.project-app { font-size:15px; line-height:1.5 }
+.project-app .app-container { max-width:1120px; padding-inline:24px }
+.project-app .app-header { height:64px }
+.project-app .app-header :is(a,button), .project-app .tab-edge-fade a { min-height:44px; min-width:44px }
+.project-app .app-header button { justify-content:center }
+.project-app .app-header [aria-label="Project switcher"] > span { max-width:min(240px, 100vw - 606px) }
+.project-app .app-header [role=menu] { box-shadow:none }
+.project-app .header-health { line-height:1.25; white-space:nowrap; flex-shrink:0 }
+.project-app .app-header svg.lucide, .project-app .tab-edge-fade svg { width:18px; height:18px; flex:none }
+.project-app .tab-edge-fade a { font-size:15px }
+.project-app :is(.text-xs,[class*="text-[11px]"],[class*="text-[12px]"]) { font-size:13px }
+.project-app .text-sm, .project-app .app-container p.text-sm { font-size:14px }
+.project-app main.app-container h1 { font-size:28px; font-weight:600; line-height:1.2 }
+.project-app main :is(input:not([type=checkbox],[type=radio]),select) {
+  font-size:15px;
+  font-weight:400;
+  height:40px;
+  min-width:0;
+}
+.project-app main :is(th,label,legend) { font-size:13px; font-weight:500 }
+.project-app main table, .project-app main td, .project-app main td .text-xs { font-size:15px }
+.project-app main td { overflow-wrap:anywhere }
+.project-app main tr { min-height:60px; height:60px }
+.project-app main button { min-height:40px }
+.project-app .page-heading button { min-height:44px }
+.project-app main label { min-width:0 }
+.page-heading, .project-section {
+  display:flex;
+  gap:20px;
+  align-items:center;
+  justify-content:space-between;
+}
+.page-heading { margin-bottom:24px }
+.page-heading > :last-child:not(:only-child) { flex-shrink:0 }
+.page-heading p, .project-section p, .service-url {
+  color:var(--muted);
+  font-size:14px;
+  margin-top:5px;
+}
+.project-section, .data-panel {
+  border:1px solid var(--border);
+  background:var(--surface);
+  border-radius:12px;
+}
+.project-section {
+  display:grid;
+  grid-template-columns:minmax(0, 1fr) minmax(0, 1.8fr);
+  align-items:start;
+  padding:24px;
+  gap:32px;
+}
+.project-section h2 { font-size:17px; font-weight:600 }
+.members-table select { max-width:120px }
+.data-table { width:100%; text-align:left; table-layout:fixed }
+.project-app main .data-table > thead > tr { height:46px }
+.data-table th { color:var(--muted); background:var(--surface-2) }
+.data-table th:first-child { border-top-left-radius:12px }
+.data-table th:last-child { border-top-right-radius:12px }
+.data-table :is(td,th) { padding:12px; line-height:1.45 }
+.data-table tbody tr + tr { border-top:1px solid var(--border) }
+.data-table tbody tr:last-child { border-bottom:0 }
+.data-table th:first-child { width:25% }
+.services-table th:nth-child(2) { width:16% }
+.services-table th:nth-child(3) { width:12% }
+.services-table th:last-child { width:200px }
+.alerts-table th:last-child { width:184px }
+.alerts-table th:nth-child(2) { width:22% }
+.service-url { font-family:var(--font-mono,monospace); overflow-wrap:anywhere }
+.service-state { display:inline-flex; gap:8px; align-items:center }
+.service-state::before { content:""; width:10px; height:10px; border-radius:50%; flex:none; background:var(--muted) }
+.service-state[data-state=up]::before { background:var(--success) }
+.service-state[data-state=down]::before { background:var(--danger) }
+.service-state[data-state=paused]::before { background:var(--warning) }
+.row-actions { display:flex; align-items:center; justify-content:flex-end; gap:4px }
+.row-actions button { padding-inline:6px; color:var(--text) }
+.check-history td { background:var(--surface-2) }
+@media (max-width: 959px) {
+  .data-panel { border:0; background:none }
+  .project-app .data-table, .data-table tbody { display:block }
+  .data-table thead { display:none }
+  .project-app .data-table tbody tr {
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr);
+    gap:12px;
+    padding:16px;
+    margin-bottom:14px;
+    height:auto;
+    border:1px solid var(--border);
+    border-radius:12px;
+    background:var(--surface);
+  }
+  .project-app .data-table tbody td { display:block; padding:0; min-width:0; font-size:15px }
+  .project-app .data-table td[data-label] {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    text-align:right;
+  }
+  .data-table td[data-label]::before { content:attr(data-label); color:var(--muted); font-size:13px; font-weight:500; text-align:left }
+  .row-actions { justify-content:flex-start; border-top:1px solid var(--border); padding-top:8px; gap:16px }
+  .project-section { grid-template-columns:minmax(0,1fr); gap:16px }
+}
+@media (max-width:767px) {
+  .project-app .app-container { padding-inline:16px }
+  .project-app .header-health { display:none }
+  .project-app .app-header .logo-wordmark { display:none }
+  .project-app .app-header [aria-label="Project switcher"] > span { position:relative; padding-block:3px; white-space:nowrap }
+  .project-app .app-header [aria-label="Project switcher"] .truncate { padding-right:22px }
+  .project-app .app-header [aria-label="Project switcher"] svg { position:absolute; right:6px; top:5px }
+  .project-app main :is(input:not([type=checkbox],[type=radio]),select) { font-size:16px }
+  .page-heading { flex-direction:column; align-items:stretch; gap:16px }
+  .page-heading > button, .page-heading > select { width:100% }
+  .project-section { padding:16px }
+  .project-app .members-table tbody tr { grid-template-columns:minmax(0,1fr) auto; align-items:center }
+  .members-table td:first-child { grid-column:1 / -1 }
+  .project-app main tbody td:nth-child(n+3) { font-size:15px }
+  .project-app .app-header [aria-label="Project switcher"] { min-width:44px; max-width:min(240px, 100vw - 186px) }
+  .project-app .app-header [aria-label="Project switcher"] > span { max-width:100% }
+}

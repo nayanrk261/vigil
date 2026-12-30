@@ -1,3 +1,4 @@
+import { PageHeading, PanelToggle } from '../components/ProjectPage.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { createAlertRule, deleteAlertRule, idOf, listAlertRules, updateAlertRule } from '../api/index.js';
@@ -15,9 +16,11 @@ export default function Alerts() {
   const { user } = useAuth();
   const isAdmin = role === 'admin';
   const [rules, setRules] = useState(null);
+  const [expanded, setExpanded] = useState(null);
+  const openForm = expanded ?? (rules?.length === 0);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({ channel: 'webhook', target: '', minSeverity: 'minor', events: ['opened', 'reopened', 'resolved'] });
+  const [form, setForm] = useState({ target: '', minSeverity: 'minor', events: ['opened', 'reopened', 'resolved'] });
 
   const load = useCallback(async () => {
     try { setRules(await listAlertRules(projectId)); }
@@ -39,28 +42,42 @@ export default function Alerts() {
   async function handleCreate(event) {
     event.preventDefault();
     await run(async () => {
-      await createAlertRule(projectId, { channel: form.channel, target: form.target, minSeverity: form.minSeverity, events: form.events });
+      await createAlertRule(projectId, { channel: 'webhook', target: form.target.trim(), minSeverity: form.minSeverity, events: form.events });
+      setExpanded(null);
       setForm((current) => ({ ...current, target: '' }));
     }, 'Alert rule created');
   }
 
   return <div className="space-y-4">
+    <PageHeading title="Alerts" description="Choose which incident events trigger a notification.">
+      <PanelToggle label="New rule" open={openForm} onChange={setExpanded} controls="new-alert-rule"/>
+    </PageHeading>
     <ErrorBox message={error}/>
-    <Card title="New rule" id="new-alert-rule">
+    {openForm && <Card title="New rule" id="new-alert-rule">
+      <p className="mb-4 text-sm text-muted">Choose a destination, then select the events and severity to send.</p>
       <form onSubmit={handleCreate} className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-3">
-          <label className="text-xs font-medium text-muted">Channel<select className={`${inputClass} mt-1`} value={form.channel} onChange={(event) => setForm({ ...form, channel: event.target.value })}><option value="webhook">webhook</option><option value="email">email</option></select></label>
-          <label className="text-xs font-medium text-muted sm:col-span-2">Target {form.channel === 'email' && '(optional)'}<input className={`${inputClass} mt-1`} placeholder={form.channel === 'webhook' ? 'https://your-webhook-url' : 'you@example.com'} value={form.target} onChange={(event) => setForm({ ...form, target: event.target.value })} required={form.channel === 'webhook'}/></label>
+          <label className="text-xs font-medium text-muted">Channel
+            <select className={`${inputClass} mt-1`} defaultValue="webhook">
+              <option value="webhook">Webhook</option>
+              <option value="email" disabled>Email (coming soon)</option>
+            </select>
+            <span className="mt-2 block text-sm font-normal">Vigil sends a POST request to this URL when an incident opens, reopens or resolves.</span>
+          </label>
+          <label className="text-xs font-medium text-muted sm:col-span-2">Target
+            <input className={`${inputClass} mt-1`} type="url" required placeholder="https://your-webhook-url"
+              value={form.target} onChange={(event) => setForm({ ...form, target: event.target.value })}/>
+          </label>
         </div>
-        <div className="flex flex-wrap items-center gap-4 text-sm"><label className="text-xs font-medium text-muted">Minimum severity<select className={`${inputClass} mt-1 w-40`} value={form.minSeverity} onChange={(event) => setForm({ ...form, minSeverity: event.target.value })}>{SEVERITIES.map((value) => <option key={value}>{value}</option>)}</select></label><fieldset className="flex flex-wrap gap-3"><legend className="mb-1 text-xs font-medium text-muted">Events</legend>{EVENTS.map((name) => <label key={name} className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={form.events.includes(name)} onChange={() => toggleEvent(name)}/>{name}</label>)}</fieldset></div>
+        <div className="flex flex-wrap items-center gap-4 text-sm"><label className="text-xs font-medium text-muted">Minimum severity<select className={`${inputClass} mt-1 w-40`} value={form.minSeverity} onChange={(event) => setForm({ ...form, minSeverity: event.target.value })}>{SEVERITIES.map((value) => <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>)}</select></label><fieldset className="flex flex-wrap gap-3"><legend className="mb-1 text-xs font-medium text-muted">Events</legend>{EVENTS.map((name) => <label key={name} className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={form.events.includes(name)} onChange={() => toggleEvent(name)}/>{name[0].toUpperCase() + name.slice(1)}</label>)}</fieldset></div>
         <div className="flex justify-end"><Button type="submit" className="h-9" disabled={busy || form.events.length === 0}>Create rule</Button></div>
       </form>
-    </Card>
+    </Card>}
 
-    {rules === null ? <Skeleton rows={3}/> : rules.length === 0 ? <EmptyState action={<a href="#new-alert-rule" className="inline-flex h-8 items-center rounded-md border border-border px-3 text-xs font-medium text-text hover:bg-surface-2">Create rule</a>}>No alert rules yet</EmptyState> : <div className="overflow-x-auto rounded-lg border border-border bg-surface"><table className="w-full min-w-[760px] text-left text-sm"><thead className="border-b border-border text-xs text-muted"><tr><th className="px-3 py-2 font-medium">Channel and target</th><th className="px-3 py-2 font-medium">Events</th><th className="px-3 py-2 font-medium">Severity</th><th className="px-3 py-2 font-medium">Status</th><th className="px-3 py-2 text-right font-medium">Actions</th></tr></thead><tbody>{rules.map((rule) => {
+    {rules === null ? <Skeleton rows={3}/> : rules.length === 0 ? !openForm && <Card><EmptyState>No rules yet. Create a rule to receive incident notifications.</EmptyState></Card> : <div className="data-panel"><table className="data-table alerts-table"><thead className="border-b border-border text-xs text-muted"><tr><th className="px-3 py-2 font-medium">Channel and target</th><th className="px-3 py-2 font-medium">Events</th><th className="px-3 py-2 font-medium">Minimum severity</th><th className="px-3 py-2 font-medium">Status</th><th className="px-3 py-2 text-right font-medium">Actions</th></tr></thead><tbody>{rules.map((rule) => {
       const enabled = rule.enabled ?? rule.active ?? true;
       const canManage = isAdmin || idOf(rule.user) === user?.id;
-      return <tr key={rule.id} className="h-11 border-b border-border hover:bg-surface-2"><td className="px-3"><span className="font-medium">{rule.channel}</span><span className="mx-1.5 text-muted">·</span><span className="break-all font-mono text-xs text-muted">{rule.target || 'rule owner email'}</span></td><td className="px-3 text-muted">{(rule.events || []).join(', ')}</td><td className="px-3"><Badge value={rule.minSeverity ?? 'minor'}/></td><td className="px-3"><Badge value={enabled ? 'active' : 'disabled'}/></td><td className="px-3">{canManage && <div className="flex justify-end gap-1"><Button variant="ghost" disabled={busy} onClick={() => run(() => updateAlertRule(projectId, rule.id, { enabled: !enabled }), enabled ? 'Alert rule disabled' : 'Alert rule enabled')}>{enabled ? 'Disable' : 'Enable'}</Button><Button variant="ghost" disabled={busy} onClick={() => { if (window.confirm('Delete this rule?')) run(() => deleteAlertRule(projectId, rule.id), 'Alert rule deleted'); }}>Delete</Button></div>}</td></tr>;
+      return <tr key={rule.id} className="h-11 border-b border-border hover:bg-surface-2"><td className="px-3"><div className="font-medium capitalize">{rule.channel}</div><span className="break-all text-sm text-muted">{rule.target || 'rule owner email'}</span></td><td data-label="Events">{(rule.events || []).join(', ')}</td><td data-label="Minimum severity"><Badge value={rule.minSeverity ?? 'minor'}/></td><td data-label="Status"><Badge value={enabled ? 'active' : 'disabled'}/></td><td className="px-3">{canManage && <div className="row-actions"><Button variant="ghost" disabled={busy} onClick={() => run(() => updateAlertRule(projectId, rule.id, { enabled: !enabled }), enabled ? 'Alert rule disabled' : 'Alert rule enabled')}>{enabled ? 'Disable' : 'Enable'}</Button><Button variant="ghost" disabled={busy} onClick={() => { if (window.confirm('Delete this rule?')) run(() => deleteAlertRule(projectId, rule.id), 'Alert rule deleted'); }}>Delete</Button></div>}</td></tr>;
     })}</tbody></table></div>}
   </div>;
 }

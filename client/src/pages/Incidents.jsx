@@ -1,3 +1,4 @@
+import { PageHeading } from '../components/ProjectPage.jsx';
 import { useEffect, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { listIncidents } from '../api/index.js';
@@ -34,7 +35,7 @@ export default function Incidents() {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
+      <PageHeading title="Incidents" description="Track failures from the first alert through resolution.">
         <select
           aria-label="Filter incidents by status"
           value={status}
@@ -46,11 +47,11 @@ export default function Incidents() {
         >
           {STATUSES.map((value) => (
             <option key={value} value={value}>
-              {value || 'All statuses'}
+              {value ? value[0].toUpperCase() + value.slice(1) : 'All statuses'}
             </option>
           ))}
         </select>
-      </div>
+      </PageHeading>
 
       <div className="flex flex-wrap items-center gap-3 text-xs text-muted" aria-label="Incident status legend">
         <span>Status:</span>
@@ -65,11 +66,11 @@ export default function Incidents() {
       {data === null ? (
         <Skeleton rows={4} />
       ) : data.items.length === 0 ? (
-        <EmptyState action={<Link to="../services" className="inline-flex h-8 items-center rounded-md border border-border px-3 text-xs font-medium text-text hover:bg-surface-2">Review services</Link>}>No incidents</EmptyState>
+        <Card><EmptyState>{status ? "No incidents match this status." : "No incidents. When a service fails repeatedly, an incident will appear here."}</EmptyState></Card>
       ) : (
         <Card>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-2xl text-left text-sm">
+            <table className="w-full incident-table text-left text-sm">
               <thead className="border-b border-border text-xs text-muted">
                 <tr>
                   <th className="px-2 pb-2 font-medium">Service</th>
@@ -96,14 +97,14 @@ export default function Incidents() {
                     <td className="px-2">
                       <Badge value={incident.severity} />
                     </td>
-                    <td className="px-2"><RelativeTime value={incident.startedAt ?? incident.createdAt} /></td>
-                    <td className="px-2"><RelativeTime value={incident.resolvedAt} /></td>
+                    <td className="px-2"><span className="md:hidden">Started </span><RelativeTime value={incident.startedAt ?? incident.createdAt} /></td>
+                    <td className="px-2">{incident.resolvedAt && <span className="md:hidden">Resolved </span>}<RelativeTime empty="Not resolved" value={incident.resolvedAt} /></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <div className="mt-4 flex items-center justify-between text-sm text-muted">
+          {totalPages > 1 && <div className="mt-4 flex flex-wrap gap-3 items-center justify-between text-sm text-muted">
             <span>
               Page {page} of {totalPages} · {data.total} total
             </span>
@@ -119,7 +120,7 @@ export default function Incidents() {
                 Next
               </Button>
             </span>
-          </div>
+          </div>}
         </Card>
       )}
     </div>

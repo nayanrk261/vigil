@@ -51,7 +51,7 @@ export default function Overview() {
         const data = await getSummary(projectId, range);
         if (!cancelled) {
           setSummary(data);
-          reportSummary?.(data);
+          reportSummary?.(projectId, data);
           setError('');
         }
       } catch (err) {
@@ -177,7 +177,7 @@ export default function Overview() {
         <StatCard label="Open incidents" value={totals.openIncidents} valueTone={totals.openIncidents ? 'text-danger' : 'text-text'}/>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid items-start gap-5 lg:grid-cols-3">
         <Card title="Services" className="lg:col-span-2">
           {services.length === 0 ? (
             <EmptyState action={role === 'admin' ? <Link to="services" className="inline-flex h-8 items-center rounded-md border border-border px-3 text-xs font-medium text-text hover:bg-surface-2">Add service</Link> : null}>No services yet</EmptyState>

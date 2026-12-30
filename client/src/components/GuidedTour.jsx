@@ -6,7 +6,7 @@ const STEPS = [
   ['Projects and roles', 'Use the project switcher in the header to move between projects. The tabs show the tools available to your role.'],
   ['Services and checks', 'Add an HTTP service and Vigil will check it on schedule, recording availability and response time.'],
   ['Incident lifecycle', 'Repeated failures open an incident. Teams acknowledge it, recovery moves it to monitoring, and stable recovery resolves it.'],
-  ['Alerts', 'Alert rules notify a webhook or email when incidents open, reopen, or resolve.'],
+  ['Alerts', 'Create a webhook rule to receive notifications when incidents open, reopen or resolve.'],
   ['Dashboard', 'Use the overview to track service health, uptime, response time, and incident resolution metrics.'],
 ];
 

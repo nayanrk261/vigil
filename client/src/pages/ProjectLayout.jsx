@@ -1,23 +1,16 @@
+import { PageHeading } from '../components/ProjectPage.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom';
-import { getProject, idOf, listServices } from '../api/index.js';
+import { getProject, getSummary, idOf, listServices } from '../api/index.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { ErrorBox, Skeleton } from '../components/ui.jsx';
 
-const pageMeta = {
-  overview: ['Overview', 'Service health and incident activity.'],
-  services: ['Services', 'Monitored endpoints and recent checks.'],
-  incidents: ['Incidents', 'Failures, recovery, and resolution history.'],
-  members: ['Members', 'Project access and roles.'],
-  alerts: ['Alerts', 'Webhook and email notification rules.'],
-  settings: ['Settings', 'Project configuration and data.'],
-};
 const RANGES = ['24h', '7d'];
 
 export default function ProjectLayout() {
   const { projectId } = useParams();
   const location = useLocation();
-  const { openTour, setShellProject, reportSummary } = useOutletContext();
+  const { openTour, setShellProject, reportSummary, reportServices } = useOutletContext();
   const { user } = useAuth();
   const [project, setProject] = useState(null);
   const [error, setError] = useState('');
@@ -39,7 +32,8 @@ export default function ProjectLayout() {
   const refreshProjectData = useCallback(async () => {
     await Promise.all([reload(), loadDemoState()]);
     setDataVersion((value) => value + 1);
-  }, [loadDemoState, reload]);
+    getSummary(projectId, '24h').then(summary => reportSummary(projectId, summary)).catch(() => {});
+  }, [loadDemoState, reload, projectId, reportSummary]);
 
   useEffect(() => { setProject(null); reload(); loadDemoState().catch(() => {}); }, [loadDemoState, reload]);
 
@@ -65,15 +59,14 @@ export default function ProjectLayout() {
   if (!project) return <Skeleton rows={4}/>;
 
   const relativePath = location.pathname.split(`/projects/${projectId}/`)[1]?.split('/')[0];
-  const [pageTitle, pageDescription] = pageMeta[relativePath] || pageMeta.overview;
+  const detail = relativePath === 'incidents' && location.pathname.split('/').filter(Boolean).length > 3;
   const isOverview = !relativePath;
 
   return <div className="space-y-4">
-    <header className="flex min-h-11 items-start justify-between gap-3">
-      <div><h1 className="text-[1.8667rem] font-semibold tracking-[-0.01em]">{pageTitle}</h1><p className="mt-0.5 text-sm text-muted">{pageDescription}</p></div>
+    {(isOverview || detail) && <PageHeading title={detail ? "Incident details" : "Overview"} description={detail ? "Review the timeline and coordinate the response." : "Track service health and incidents over the selected period."}>
       {isOverview && <div className="flex shrink-0 rounded-md border border-border bg-surface p-0.5" aria-label="Dashboard time range">{RANGES.map((value) => <button key={value} type="button" onClick={() => setRange(value)} className={`h-7 rounded px-2.5 text-xs font-medium ${range === value ? 'bg-surface-2 text-text' : 'text-muted hover:text-text'}`} aria-pressed={range === value}>{value}</button>)}</div>}
-    </header>
+    </PageHeading>}
     {isOverview && hasDemoData && <p className="text-xs text-muted">This project contains demo data. {role === 'admin' && <Link to="settings" className="text-accent hover:underline">Manage it in Settings</Link>}</p>}
-    <Outlet context={{ project, projectId, role, reload, refreshProjectData, dataVersion, reportSummary, range, setRange, hasDemoData }}/>
+    <Outlet key={projectId} context={{ project, projectId, role, reload, refreshProjectData, dataVersion, reportSummary, reportServices, range, setRange, hasDemoData }}/>
   </div>;
 }

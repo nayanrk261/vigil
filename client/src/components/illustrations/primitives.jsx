@@ -16,8 +16,7 @@ export function IsoBox({ x, y, z = 0, width = 80, depth = 64, height = 64, state
     {label && <g className="iso-machine-details">
       <line className="iso-machine-vent" x1={rightCenter.x - 18} y1={rightCenter.y - 9} x2={rightCenter.x + 3} y2={rightCenter.y + 1}/>
       <line className="iso-machine-vent" x1={rightCenter.x - 18} y1={rightCenter.y - 3} x2={rightCenter.x + 3} y2={rightCenter.y + 7}/>
-      <rect className="iso-machine-plate" x={rightCenter.x - 18} y={rightCenter.y + 12} width="35" height="15" rx="3"/>
-      <text className="iso-machine-label" x={rightCenter.x - 0.5} y={rightCenter.y + 23} textAnchor="middle">{label}</text>
+            <text className="iso-machine-label" x={(top[3].x + top[2].x) / 2} y={(top[3].y + bottom[2].y) / 2 + 7} textAnchor="middle">{label}</text>
       <circle className="iso-machine-light" cx={top[1].x - 10} cy={top[1].y + 9} r="4"/>
     </g>}
   </g>;
@@ -40,18 +39,14 @@ export function Cable({ d, className = '' }) {
 }
 
 export function Bell({ x, y, className = '' }) {
-  return <g className={className} transform={`translate(${x} ${y})`}><path className="iso-symbol" d="M-18 12h36l-5-7V-7c0-14-26-14-26 0V5z"/><path className="iso-symbol" d="M-5 16c2 7 8 7 10 0"/></g>;
+  return <g transform={`translate(${x} ${y})`}><g className={className}><path className="iso-symbol" d="M-18 12h36l-5-7V-7c0-14-26-14-26 0V5z"/><path className="iso-symbol" d="M-5 16c2 7 8 7 10 0"/></g></g>;
 }
 
 export function CheckBadge({ x, y, className = '' }) {
-  return <g className={className} transform={`translate(${x} ${y})`}><circle r="18" className="iso-badge"/><path d="m-8 0 6 6 11-13" className="iso-badge-mark"/></g>;
+  return <g transform={`translate(${x} ${y})`}><g className={className}><circle r="18" className="iso-badge"/><path d="m-8 0 6 6 11-13" className="iso-badge-mark"/></g></g>;
 }
 
 export function Callout({ x, y, toX, toY, label, align = 'start' }) {
   const endX = align === 'end' ? x - 8 : x + 8;
-  return <g className="iso-callout"><path d={`M${toX} ${toY} L${x} ${y} L${endX} ${y}`} /><text x={align === 'end' ? x - 12 : x + 12} y={y + 4} textAnchor={align}>{label}</text></g>;
-}
-
-export function IsoScene({ label, children, decorative = false, className = '', viewBox = '0 0 640 480' }) {
-  return <svg viewBox={viewBox} className={className} role={decorative ? undefined : 'img'} aria-label={decorative ? undefined : label} aria-hidden={decorative || undefined} preserveAspectRatio="xMidYMid meet"><defs><marker id="iso-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" className="iso-arrowhead"/></marker></defs>{children}</svg>;
+  return <g className="iso-callout"><path d={`M${toX} ${toY} L${x} ${toY} L${x} ${y} L${endX} ${y}`} /><text x={align === 'end' ? x - 12 : x + 12} y={y + 4} textAnchor={align}>{label}</text></g>;
 }

@@ -20,5 +20,5 @@ export function Badge({ value, tone, className = '' }) {
 }
 
 export function formatDate(value) { if (!value) return '-'; return new Date(value).toLocaleString(); }
-export function timeAgo(value) { if (!value) return '-'; const seconds = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 1000)); if (seconds < 60) return `${seconds}s ago`; if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`; if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`; return `${Math.floor(seconds / 86400)}d ago`; }
+export function timeAgo(value) { if (!value) return '-'; const seconds = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 1000)); if (seconds < 60) return `${seconds} s ago`; if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`; if (seconds < 86400) return `${Math.floor(seconds / 3600)} h ago`; return `${Math.floor(seconds / 86400)} d ago`; }
 export function RelativeTime({ value, empty = '-', className = '' }) { if (!value) return empty; return <time className={className} dateTime={new Date(value).toISOString()} title={formatDate(value)}>{timeAgo(value)}</time>; }
