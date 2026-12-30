@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { Check, Circle, Eye, EyeOff } from 'lucide-react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { Button, ErrorBox, inputClass } from '../components/ui.jsx';
-import { showToast } from '../components/toast.js';
+import AuthLayout from '../components/AuthLayout.jsx';
 import useDocumentTitle from '../hooks/useDocumentTitle.js';
 
 const COMMON_PASSWORDS = new Set([
@@ -49,7 +50,7 @@ function isCommonPassword(value) {
 
 function strengthOf(password, email) {
   if (!password) return null;
-  if (password.length < 10) return { label: 'Too short', tone: 'text-red-600' };
+  if (password.length < 10) return { label: 'Too short', tone: 'text-danger' };
   const normalized = password.toLowerCase();
   const normalizedEmail = email.trim().toLowerCase();
   const localPart = normalizedEmail.split('@')[0];
@@ -62,9 +63,21 @@ function strengthOf(password, email) {
     || isPersonal
     || categories < 3
   ) {
-    return { label: 'Weak', tone: 'text-amber-600' };
+    return { label: 'Weak', tone: 'text-warning' };
   }
-  return { label: 'Good', tone: 'text-green-600' };
+  return { label: 'Good', tone: 'text-success' };
+}
+
+function isPersonalPassword(password, email) {
+  const normalized = password.toLowerCase();
+  const normalizedEmail = email.trim().toLowerCase();
+  const localPart = normalizedEmail.split('@')[0];
+  return Boolean(normalizedEmail) && (normalized === normalizedEmail
+    || (localPart.length >= 4 && normalized.includes(localPart)));
+}
+
+function ChecklistItem({ done, children }) {
+  return <li className={`flex items-center gap-1.5 ${done ? 'text-success' : 'text-muted'}`}>{done ? <Check size={13}/> : <Circle size={11}/>}<span>{children}</span></li>;
 }
 
 export default function Register() {
@@ -75,7 +88,13 @@ export default function Register() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const strength = strengthOf(password, email);
+  const checklist = {
+    length: password.length >= 10,
+    common: Boolean(password) && !isCommonPassword(password),
+    personal: Boolean(password) && !isPersonalPassword(password, email),
+  };
 
   if (user) return <Navigate to="/projects" replace />;
 
@@ -85,27 +104,24 @@ export default function Register() {
     setBusy(true);
     try {
       await register(email, password);
-      showToast('Account created');
       navigate('/projects', { replace: true });
     } catch (err) {
       const passwordError = err.details?.find((detail) => detail.path === 'password');
       setError(passwordError?.message || err.message);
-      showToast(passwordError?.message || err.message, 'error');
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="mx-auto mt-24 w-full max-w-sm rounded-lg border border-slate-200 bg-white p-6">
-      <h1 className="mb-1 text-xl font-bold text-indigo-600">Vigil</h1>
-      <p className="mb-5 text-sm text-slate-500">Create an account</p>
-      <form onSubmit={handleSubmit} className="space-y-3">
-        <ErrorBox message={error} />
-        <label className="block text-sm font-medium text-slate-700">
+    <AuthLayout title="Create your account">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <label htmlFor="register-email" className="block text-[13px] font-medium text-text">
           Email
           <input
-            className={`${inputClass} mt-1`}
+            id="register-email"
+            name="email"
+            className={`${inputClass} mt-1.5 h-11 rounded-lg text-[15px]`}
             type="email"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
@@ -113,33 +129,41 @@ export default function Register() {
             required
           />
         </label>
-        <label className="block text-sm font-medium text-slate-700">
+        <label htmlFor="register-password" className="block text-[13px] font-medium text-text">
           Password
-          <input
-            className={`${inputClass} mt-1`}
-            type="password"
+          <span className="relative mt-1.5 block"><input
+            id="register-password"
+            name="password"
+            className={`${inputClass} h-11 rounded-lg pr-11 text-[15px]`}
+            type={showPassword ? 'text' : 'password'}
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             minLength={10}
             maxLength={72}
             autoComplete="new-password"
             required
-          />
+          /><button type="button" onClick={() => setShowPassword((value) => !value)} aria-pressed={showPassword} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute inset-y-0 right-0 inline-flex w-11 items-center justify-center rounded-r-lg text-muted hover:text-text">{showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></span>
         </label>
         <div className="flex items-center justify-between text-xs">
-          <span className="text-slate-500">At least 10 characters. Avoid common passwords.</span>
+          <span className="text-muted">At least 10 characters. Avoid common passwords.</span>
           {strength && <span className={strength.tone} aria-live="polite">{strength.label}</span>}
         </div>
-        <Button type="submit" className="w-full" disabled={busy}>
-          {busy ? 'Creating...' : 'Register'}
+        <ul className="grid gap-1 text-xs" aria-live="polite">
+          <ChecklistItem done={checklist.length}>10+ characters</ChecklistItem>
+          <ChecklistItem done={checklist.common}>Not a common password</ChecklistItem>
+          <ChecklistItem done={checklist.personal}>Not your email</ChecklistItem>
+        </ul>
+        <ErrorBox message={error} />
+        <Button type="submit" className="h-11 w-full rounded-lg" disabled={busy}>
+          {busy && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true"/>}{busy ? 'Creating...' : 'Create account'}
         </Button>
       </form>
-      <p className="mt-4 text-center text-sm text-slate-500">
-        Already registered?{' '}
-        <Link to="/login" className="text-indigo-600 hover:underline">
-          Log in
+      <p className="mt-4 text-center text-sm text-muted">
+        Already have an account?{' '}
+        <Link to="/login" className="text-accent hover:underline">
+          Sign in
         </Link>
       </p>
-    </div>
+    </AuthLayout>
   );
 }

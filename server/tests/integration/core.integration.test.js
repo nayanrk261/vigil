@@ -358,6 +358,35 @@ describe('real MongoDB integration', () => {
     ]));
   });
 
+  it('seeds demo data that produces populated dashboard summary and stats', async () => {
+    const admin = await register('qa-demo-data@example.com');
+    const project = await createProject(admin.token, 'qa-demo-data');
+    const seeded = await request(app)
+      .post(`/api/v1/projects/${project._id}/demo-data`)
+      .set(bearer(admin.token));
+    expect(seeded.status).toBe(201);
+    expect(seeded.body).toMatchObject({ servicesCreated: 3, checksCreated: 1008, incidentsCreated: 4 });
+
+    const summary = await request(app)
+      .get(`/api/v1/projects/${project._id}/summary?range=7d`)
+      .set(bearer(admin.token));
+    expect(summary.status).toBe(200);
+    expect(summary.body.incidents.resolvedInRange).toBeGreaterThanOrEqual(3);
+    expect(summary.body.services).toHaveLength(3);
+    for (const service of summary.body.services) {
+      expect(service).toMatchObject({ demo: true, active: false });
+      expect(service.uptimePct).not.toBeNull();
+      expect(service.avgResponseMs).not.toBeNull();
+    }
+
+    const stats = await request(app)
+      .get(`/api/v1/projects/${project._id}/services/${summary.body.services[0].id}/stats?range=7d`)
+      .set(bearer(admin.token));
+    expect(stats.status).toBe(200);
+    expect(stats.body.buckets.some((bucket) => bucket.uptimePct !== null)).toBe(true);
+    expect(stats.body.buckets.some((bucket) => bucket.avgResponseMs !== null)).toBe(true);
+  });
+
   it('rejects unknown fields in strict schemas and credential-bearing URLs', () => {
     expect(registerSchema.safeParse({
       email: 'qa-schema@example.com', password: strongPassword, admin: true,

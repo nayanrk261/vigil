@@ -77,6 +77,7 @@ async function getSummary(projectId, range) {
       name: service.name,
       state: service.state,
       active: service.active,
+      demo: service.demo,
       uptimePct,
       avgResponseMs: uptime ? round(uptime.avgResponseMs) : null,
       lastCheckedAt: service.lastCheckedAt || null,

@@ -24,10 +24,17 @@ jest.mock('../src/modules/projects/project.controller', () => ({
   addMember: (_request, response) => response.sendStatus(201),
   changeRole: (_request, response) => response.sendStatus(200),
   createProject: (_request, response) => response.sendStatus(201),
+  createDemoData: (_request, response) => response.sendStatus(201),
+  deleteDemoData: (_request, response) => response.sendStatus(200),
   getProject: (_request, response) => response.sendStatus(200),
   listProjects: (_request, response) => response.sendStatus(200),
   removeMember: (_request, response) => response.sendStatus(200),
   updateProject: (request, response) => response.status(200).json({ project: request.body }),
+}));
+
+jest.mock('../src/modules/projects/demo-data.controller', () => ({
+  createDemoData: (_request, response) => response.sendStatus(201),
+  deleteDemoData: (_request, response) => response.sendStatus(200),
 }));
 
 const express = require('express');
@@ -66,6 +73,32 @@ describe('PATCH /projects/:projectId authorization', () => {
       .set('x-project-role', 'non-member')
       .send({ repoUrl: 'https://github.com/owner/repo' });
 
+    expect(response.status).toBe(404);
+  });
+});
+
+describe('demo data route authorization', () => {
+  it.each([
+    ['post', 201],
+    ['delete', 200],
+  ])('allows admins to %s demo data', async (method, expectedStatus) => {
+    const response = await request(app)[method]('/projects/507f1f77bcf86cd799439011/demo-data')
+      .set('x-project-role', 'admin');
+    expect(response.status).toBe(expectedStatus);
+  });
+
+  it.each([
+    ['post', 'developer'], ['post', 'lead'], ['delete', 'developer'], ['delete', 'lead'],
+  ])('returns 403 for %s as a %s', async (method, role) => {
+    const response = await request(app)[method]('/projects/507f1f77bcf86cd799439011/demo-data')
+      .set('x-project-role', role);
+    expect(response.status).toBe(403);
+  });
+
+  it('conceals demo data routes from non-members', async () => {
+    const response = await request(app)
+      .delete('/projects/507f1f77bcf86cd799439011/demo-data')
+      .set('x-project-role', 'non-member');
     expect(response.status).toBe(404);
   });
 });

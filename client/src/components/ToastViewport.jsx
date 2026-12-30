@@ -16,14 +16,14 @@ export default function ToastViewport() {
   }, []);
 
   return (
-    <div className="fixed right-4 top-4 z-50 w-full max-w-sm space-y-2" aria-live="polite">
+    <div className="fixed right-4 top-4 z-50 w-[calc(100%-2rem)] max-w-sm space-y-2" aria-live="polite">
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className={`rounded-md border px-4 py-3 text-sm shadow-lg ${
+          className={`fade-in rounded-lg border bg-raised px-4 py-3 text-sm text-text shadow-lg ${
             toast.tone === 'error'
-              ? 'border-red-200 bg-red-50 text-red-800'
-              : 'border-green-200 bg-green-50 text-green-800'
+              ? 'border-danger/35'
+              : 'border-success/35'
           }`}
         >
           {toast.message}

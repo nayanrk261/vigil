@@ -1,21 +1,14 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { CheckCircle2, Circle } from 'lucide-react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { getServiceStats, getSummary, listAlertRules, listIncidents } from '../api/index.js';
-import { Badge, Button, Card, EmptyState, ErrorBox, Skeleton } from '../components/ui.jsx';
+import { Badge, Card, EmptyState, ErrorBox, Skeleton } from '../components/ui.jsx';
 import useDocumentTitle from '../hooks/useDocumentTitle.js';
 
-const RANGES = ['24h', '7d'];
 const REFRESH_MS = 30000;
 const ResponseTimeChart = lazy(() => import('../components/ResponseTimeChart.jsx'));
 
-function StatCard({ label, value, tone = '' }) {
-  return (
-    <div className="rounded-lg border border-slate-200 bg-white p-4">
-      <p className="text-xs uppercase tracking-wide text-slate-500">{label}</p>
-      <p className={`mt-1 text-2xl font-bold ${tone}`}>{value}</p>
-    </div>
-  );
-}
+function StatCard({ label, value, valueTone = 'text-text' }) { return <div className="p-4"><p className="text-xs text-muted">{label}</p><p className={`mt-1 text-2xl font-semibold tracking-[-0.01em] ${valueTone}`}>{value}</p></div>; }
 
 function pct(value) {
   return value === null || value === undefined ? '-' : `${Number(value).toFixed(2)}%`;
@@ -35,8 +28,7 @@ function bucketLabel(value, range) {
 
 export default function Overview() {
   useDocumentTitle('Overview');
-  const { projectId, role } = useOutletContext();
-  const [range, setRange] = useState('24h');
+  const { projectId, role, dataVersion, reportSummary, range } = useOutletContext();
   const [summary, setSummary] = useState(null);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState('');
@@ -59,6 +51,7 @@ export default function Overview() {
         const data = await getSummary(projectId, range);
         if (!cancelled) {
           setSummary(data);
+          reportSummary?.(projectId, data);
           setError('');
         }
       } catch (err) {
@@ -72,7 +65,7 @@ export default function Overview() {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [projectId, range]);
+  }, [projectId, range, dataVersion, reportSummary]);
 
   useEffect(() => {
     let cancelled = false;
@@ -87,12 +80,17 @@ export default function Overview() {
     return () => {
       cancelled = true;
     };
-  }, [projectId]);
+  }, [projectId, dataVersion]);
 
-  // Default the chart to the first service.
+  // Keep the chart selection valid as services are added or removed.
   useEffect(() => {
-    if (!selected && summary?.services.length) setSelected(summary.services[0].id);
-  }, [summary, selected]);
+    if (!summary) return;
+    const next = summary.services.some((service) => service.id === selected)
+      ? selected
+      : (summary.services[0]?.id || '');
+    if (next !== selected) setSelected(next);
+    if (!next && stats.length > 0) setStats([]);
+  }, [summary, selected, stats.length]);
 
   // Chart data for the selected service.
   useEffect(() => {
@@ -138,103 +136,76 @@ export default function Overview() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">Overview</h2>
-          <p className="text-sm text-slate-500">Health, response time, and incident outcomes at a glance.</p>
-        </div>
-        <div className="flex gap-1 rounded-md border border-slate-200 bg-white p-1">
-          {RANGES.map((value) => (
-            <button
-              key={value}
-              onClick={() => setRange(value)}
-              className={`rounded px-3 py-1 text-sm ${
-                range === value ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              {value}
-            </button>
-          ))}
-        </div>
-      </div>
-
       <ErrorBox message={error} />
 
       {!checklistDismissed && completed < checklist.length && (
         <Card
           title="Getting started"
-          action={<span className="text-xs text-slate-500">{completed} of 3 done</span>}
+          action={<span className="text-xs text-muted">{completed} of 3 done</span>}
         >
-          <div className="space-y-2 text-sm">
+          <div className="space-y-3 text-sm">
+            <div className="h-1.5 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-success transition-all" style={{width:`${(completed / checklist.length) * 100}%`}}/></div>
             <div className="flex items-center justify-between gap-3">
-              <span className={checklist[0].done ? 'text-slate-400 line-through' : ''}>
-                {checklist[0].done ? '✓' : '○'} Add a service
+              <span className={`flex items-center gap-2 ${checklist[0].done ? 'text-muted line-through' : ''}`}>
+                {checklist[0].done ? <CheckCircle2 size={17} className="fill-success text-success"/> : <Circle size={17} className="text-muted"/>} Add a service
               </span>
               {!checklist[0].done && (role === 'admin' ? (
-                <Link to="services" className="text-indigo-600 hover:underline">Add service</Link>
-              ) : <span className="text-xs text-slate-500">Ask an admin</span>)}
+                <Link to="services" className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold text-accent hover:bg-surface-2">Add service</Link>
+              ) : <span className="text-xs text-muted">Ask an admin</span>)}
             </div>
             <div className="flex items-center justify-between gap-3">
-              <span className={checklist[1].done ? 'text-slate-400 line-through' : ''}>
-                {checklist[1].done ? '✓' : '○'} Create an alert rule
+              <span className={`flex items-center gap-2 ${checklist[1].done ? 'text-muted line-through' : ''}`}>
+                {checklist[1].done ? <CheckCircle2 size={17} className="fill-success text-success"/> : <Circle size={17} className="text-muted"/>} Create an alert rule
               </span>
-              {!checklist[1].done && <Link to="alerts" className="text-indigo-600 hover:underline">Create rule</Link>}
+              {!checklist[1].done && <Link to="alerts" className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold text-accent hover:bg-surface-2">Create rule</Link>}
             </div>
             <div className="flex items-center justify-between gap-3">
-              <span className={checklist[2].done ? 'text-slate-400 line-through' : ''}>
-                {checklist[2].done ? '✓' : '○'} See an incident
+              <span className={`flex items-center gap-2 ${checklist[2].done ? 'text-muted line-through' : ''}`}>
+                {checklist[2].done ? <CheckCircle2 size={17} className="fill-success text-success"/> : <Circle size={17} className="text-muted"/>} See an incident
               </span>
-              {!checklist[2].done && <span className="text-xs text-slate-500">Appears after repeated failures</span>}
+              {!checklist[2].done && <span className="text-xs text-muted">Appears after repeated failures</span>}
             </div>
-            <Button type="button" variant="secondary" onClick={dismissChecklist}>Dismiss</Button>
+            <button type="button" className="text-xs text-muted underline-offset-4 hover:text-text hover:underline" onClick={dismissChecklist}>Dismiss</button>
           </div>
         </Card>
       )}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Services" value={totals.services} />
-        <StatCard label="Up" value={totals.up} tone="text-green-600" />
-        <StatCard label="Down" value={totals.down} tone={totals.down ? 'text-red-600' : ''} />
-        <StatCard
-          label="Open incidents"
-          value={totals.openIncidents}
-          tone={totals.openIncidents ? 'text-red-600' : ''}
-        />
+      <div className="grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface lg:grid-cols-4 lg:divide-y-0">
+        <StatCard label="Services" value={totals.services}/>
+        <StatCard label="Up" value={totals.up} valueTone="text-success"/>
+        <StatCard label="Down" value={totals.down} valueTone={totals.down ? 'text-danger' : 'text-text'}/>
+        <StatCard label="Open incidents" value={totals.openIncidents} valueTone={totals.openIncidents ? 'text-danger' : 'text-text'}/>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid items-start gap-5 lg:grid-cols-3">
         <Card title="Services" className="lg:col-span-2">
           {services.length === 0 ? (
-            <EmptyState>
-              No services yet. Add one in the{' '}
-              <Link to="services" className="text-indigo-600 hover:underline">
-                Services
-              </Link>{' '}
-              tab.
-            </EmptyState>
+            <EmptyState action={role === 'admin' ? <Link to="services" className="inline-flex h-8 items-center rounded-md border border-border px-3 text-xs font-medium text-text hover:bg-surface-2">Add service</Link> : null}>No services yet</EmptyState>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="text-xs uppercase text-slate-500">
+              <table className="w-full min-w-xl text-left text-sm">
+                <thead className="border-b border-border text-xs text-muted">
                   <tr>
-                    <th className="pb-2">Name</th>
-                    <th className="pb-2">State</th>
-                    <th className="pb-2">Uptime</th>
-                    <th className="pb-2">Avg response</th>
+                    <th className="pb-2 font-medium">Name</th>
+                    <th className="pb-2 font-medium">State</th>
+                    <th className="pb-2 font-medium">Uptime</th>
+                    <th className="pb-2 font-medium">Avg response</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-border">
                   {services.map((service) => (
                     <tr
                       key={service.id}
                       onClick={() => setSelected(service.id)}
-                      className={`cursor-pointer hover:bg-slate-50 ${
-                        selected === service.id ? 'bg-indigo-50' : ''
+                      className={`h-11 cursor-pointer hover:bg-surface-2 ${
+                        selected === service.id ? 'bg-surface-2' : ''
                       }`}
                     >
                       <td className="py-2 font-medium">{service.name}</td>
                       <td className="py-2">
-                        {service.active === false ? (
+                        {service.demo ? (
+                          <Badge value="Demo" tone="indigo" />
+                        ) : service.active === false ? (
                           <Badge value="paused" tone="slate" />
                         ) : (
                           <Badge value={service.state || 'unknown'} />
@@ -253,10 +224,10 @@ export default function Overview() {
         <Card title="Incidents">
           <div className="space-y-2 text-sm">
             <div className="flex items-center justify-between">
-              <span className="text-slate-500">Active</span>
+              <span className="text-muted">Active</span>
               <span className="flex gap-1">
                 {activeEntries.length === 0 ? (
-                  <span className="text-slate-400">none</span>
+                  <span className="text-muted">none</span>
                 ) : (
                   activeEntries.map(([key, count]) => (
                     <Badge key={key} value={`${key}: ${count}`} tone="red" />
@@ -265,17 +236,17 @@ export default function Overview() {
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-slate-500">Resolved ({range})</span>
+              <span className="text-muted">Resolved ({range})</span>
               <span>{incidents.resolvedInRange}</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-slate-500">Avg time to resolve</span>
+              <span className="text-muted">Avg time to resolve</span>
               <span>
                 {incidents.mttrMinutes === null ? '-' : `${Math.round(incidents.mttrMinutes)} min`}
               </span>
             </div>
-            <Link to="incidents" className="block pt-2 text-indigo-600 hover:underline">
-              View all incidents →
+            <Link to="incidents" className="block pt-2 text-accent hover:underline">
+              View all incidents
             </Link>
           </div>
         </Card>
@@ -289,7 +260,7 @@ export default function Overview() {
               aria-label="Service for response-time chart"
               value={selected}
               onChange={(event) => setSelected(event.target.value)}
-              className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm"
+              className="h-9 rounded-md border border-border bg-surface px-3 text-sm text-text outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
             >
               {services.map((service) => (
                 <option key={service.id} value={service.id}>

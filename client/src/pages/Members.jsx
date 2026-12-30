@@ -1,8 +1,9 @@
+import { PageHeading, PanelToggle, ProjectSection } from '../components/ProjectPage.jsx';
 import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { addMember, changeMemberRole, idOf, removeMember } from '../api/index.js';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { Button, Card, ErrorBox, inputClass } from '../components/ui.jsx';
+import { Button, ErrorBox, inputClass } from '../components/ui.jsx';
 import { showToast } from '../components/toast.js';
 import useDocumentTitle from '../hooks/useDocumentTitle.js';
 
@@ -13,6 +14,8 @@ export default function Members() {
   const { project, projectId, role, reload } = useOutletContext();
   const { user } = useAuth();
   const isAdmin = role === 'admin';
+  const [expanded, setExpanded] = useState(null);
+  const openForm = expanded ?? (project.members.length === 0);
   const [email, setEmail] = useState('');
   const [newRole, setNewRole] = useState('developer');
   const [error, setError] = useState('');
@@ -35,20 +38,24 @@ export default function Members() {
 
   async function handleAdd(event) {
     event.preventDefault();
-    await run(() => addMember(projectId, { email, role: newRole }), 'Member added');
-    setEmail('');
+    await run(async () => {
+      await addMember(projectId, { email, role: newRole });
+      setEmail('');
+      setExpanded(false);
+    }, 'Member added');
   }
 
   return (
     <div className="space-y-5">
-      <h2 className="text-lg font-semibold">Members</h2>
-      <p className="text-sm text-slate-500">Manage project access and each teammate’s role.</p>
+      <PageHeading title="Members" description="Manage who can access this project and what they can do.">
+        {isAdmin && <PanelToggle label="Invite member" open={openForm} onChange={setExpanded} controls="invite-member"/>}
+      </PageHeading>
       <ErrorBox message={error} />
 
-      {isAdmin && (
-        <Card title="Add member">
+      {isAdmin && openForm && (
+        <ProjectSection id="invite-member" title="Invite member" description="Add someone who already has a Vigil account.">
           <form onSubmit={handleAdd} className="flex flex-wrap items-end gap-3">
-            <label className="w-full max-w-xs text-sm font-medium text-slate-700">
+            <label className="w-full max-w-xs text-xs font-medium text-muted">
               Registered user email
             <input
               className={`${inputClass} mt-1`}
@@ -58,7 +65,7 @@ export default function Members() {
               required
             />
             </label>
-            <label className="w-full max-w-[10rem] text-sm font-medium text-slate-700">
+            <label className="w-full max-w-[10rem] text-xs font-medium text-muted">
               Role
             <select
               className={`${inputClass} mt-1`}
@@ -70,37 +77,38 @@ export default function Members() {
               ))}
             </select>
             </label>
-            <Button type="submit" disabled={busy}>
-              Add
+            <Button type="submit" className="h-9" disabled={busy}>
+              Add member
             </Button>
           </form>
-        </Card>
+        </ProjectSection>
       )}
 
-      <Card>
+      <ProjectSection title="Project access" description="Roles determine which project actions are available.">
         <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead className="text-xs uppercase text-slate-500">
+        <table className="w-full table-fixed text-left members-table">
+          <thead className="border-b border-border text-xs text-muted">
             <tr>
-              <th className="pb-2">Email</th>
-              <th className="pb-2">Role</th>
-              {isAdmin && <th className="pb-2" />}
+              <th className="pb-2 font-medium">Email</th>
+              <th className="pb-2 font-medium w-32">Role</th>
+              {isAdmin && <th className="pb-2 w-24"><span className="sr-only">Actions</span></th>}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-border">
             {project.members.map((member) => {
               const memberId = idOf(member.user);
               const isMe = memberId === user.id;
               return (
-                <tr key={memberId}>
-                  <td className="max-w-64 truncate py-2" title={member.user?.email || memberId}>
+                <tr key={memberId} className="h-11 hover:bg-surface-2">
+                  <td className="break-all" title={member.user?.email || memberId}>
                     {member.user?.email || memberId}
-                    {isMe && <span className="ml-2 text-xs text-slate-400">(you)</span>}
+                    {isMe && <span className="ml-2 text-xs text-muted">(you)</span>}
                   </td>
-                  <td className="py-2">
+                  <td>
                     {isAdmin && !isMe ? (
                       <select
-                        className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm"
+                        className={`${inputClass}`}
+                        aria-label={"Role for " + member.user.email}
                         value={member.role}
                         disabled={busy}
                         onChange={(event) =>
@@ -138,7 +146,7 @@ export default function Members() {
           </tbody>
         </table>
         </div>
-      </Card>
+      </ProjectSection>
     </div>
   );
 }
